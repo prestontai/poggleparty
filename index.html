@@ -34,14 +34,14 @@
   <meta name="twitter:image" content="https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg" />
   <meta name="twitter:image:alt" content="Poggle Party 4x4 word-hunting board spelling POGGLE, PARTY, and FAST" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./tailwind.css?v=v100" />
+  <link rel="stylesheet" href="./tailwind.css?v=v101" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800;900&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=v100" />
+  <link rel="stylesheet" href="./styles.css?v=v101" />
   <script>
     document.documentElement.classList.add("app-booting");
     setTimeout(function () { document.documentElement.classList.remove("app-booting"); }, 1200);
@@ -170,13 +170,14 @@
                 </div>
                 <div id="dailyWeekHistory" class="daily-week-grid grid grid-cols-7 gap-1"></div>
               </div>
-              <button id="btnOpenDailyLeaderboard" type="button" class="daily-ranking-btn shrink-0 w-full rounded-2xl border-2 border-[#ffe600]/55 bg-[#2d0854]/90 text-left hover:brightness-110 active:scale-[0.99] transition">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="whitespace-nowrap text-sm sm:text-base font-black text-white">🏆 Today's Ranking</span>
+              <button id="btnOpenDailyLeaderboard" type="button" class="daily-ranking-btn w-full rounded-2xl border-2 border-[#ffe600]/55 bg-[#2d0854]/90 text-left hover:brightness-110 active:scale-[0.99] transition">
+                <div class="shrink-0 flex items-center justify-between gap-2">
+                  <span class="daily-ranking-title whitespace-nowrap font-black text-white">🏆 Today's Ranking</span>
                   <span id="dailyLobbyRankBadge" class="shrink-0 whitespace-nowrap rounded-xl border border-[#ffe600]/40 bg-[#ffe600]/20 px-2.5 py-1 text-xs font-black text-[#ffe600]">Top 10 →</span>
                 </div>
-                <div id="dailyLobbyRankSub" class="mt-1 text-xs font-bold text-purple-200/80">Top 10 · Past 7 Days</div>
-                <div id="dailyLobbyTop3" class="hidden daily-lobby-top3 mt-2 grid grid-cols-3 gap-1.5"></div>
+                <div id="dailyLobbyRankSub" class="my-auto py-2 text-center text-xs font-bold text-purple-200/80">Top 10 · Past 7 Days</div>
+                <div id="dailyLobbyTop3" class="hidden daily-lobby-top3 flex flex-col gap-1.5"></div>
+                <div id="dailyLobbyRankFooter" class="hidden daily-lobby-rank-footer shrink-0 text-center text-[11px] font-bold text-purple-200/80">Tap for full Top 10 →</div>
               </button>
             </div>
           </div>
@@ -839,7 +840,7 @@
             <span class="flex items-center gap-1.5">
               <span>📋</span>
               <span>What's New</span>
-              <span id="settingsVersionBadge" class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#ffe600]">v100</span>
+              <span id="settingsVersionBadge" class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#ffe600]">v101</span>
               <span id="patchNotesNewBadge" class="hidden rounded-md bg-[#32f58c] px-1.5 py-0.5 text-[9px] font-black uppercase text-[#170838]">NEW</span>
             </span>
             <span id="patchNotesChev" class="text-[11px] opacity-80 transition-transform duration-200">▾</span>
@@ -1028,16 +1029,16 @@
       </div>
     </div>
 
-  <script src="./data.js?v=v100"></script>
-  <script src="./audio.js?v=v100"></script>
-  <script src="./avatars.js?v=v100"></script>
-  <script src="./qr.js?v=v100"></script>
-  <script src="./engine.js?v=v100"></script>
-  <script src="./storage.js?v=v100"></script>
-  <script src="./themes.js?v=v100"></script>
-  <script src="./live-room.js?v=v100"></script>
-  <script src="./scoreboard.js?v=v100"></script>
-  <script src="./app.js?v=v100"></script>
-  <script type="module" src="./multiplayer.js?v=v100"></script>
+  <script src="./data.js?v=v101"></script>
+  <script src="./audio.js?v=v101"></script>
+  <script src="./avatars.js?v=v101"></script>
+  <script src="./qr.js?v=v101"></script>
+  <script src="./engine.js?v=v101"></script>
+  <script src="./storage.js?v=v101"></script>
+  <script src="./themes.js?v=v101"></script>
+  <script src="./live-room.js?v=v101"></script>
+  <script src="./scoreboard.js?v=v101"></script>
+  <script src="./app.js?v=v101"></script>
+  <script type="module" src="./multiplayer.js?v=v101"></script>
 </body>
 </html>

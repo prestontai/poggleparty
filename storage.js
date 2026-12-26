@@ -1406,6 +1406,7 @@ const DailyLeaderboardUI = (() => {
     const badge = document.getElementById("dailyLobbyRankBadge");
     const subEl = document.getElementById("dailyLobbyRankSub");
     const top3El = document.getElementById("dailyLobbyTop3");
+    const footerEl = document.getElementById("dailyLobbyRankFooter");
     if (badge) {
       badge.textContent = (res && res.ok && res.myRank > 0)
         ? `#${res.myRank} →`
@@ -1413,9 +1414,7 @@ const DailyLeaderboardUI = (() => {
     }
     const entries = (res && res.ok && Array.isArray(res.entries)) ? res.entries.slice(0, 3) : [];
     if (top3El) {
-      top3El.classList.remove("grid-cols-1", "grid-cols-2", "grid-cols-3");
       if (entries.length > 0) {
-        top3El.classList.add(entries.length === 1 ? "grid-cols-1" : entries.length === 2 ? "grid-cols-2" : "grid-cols-3");
         const medals = ["🥇", "🥈", "🥉"];
         const myUid = res.myUid || "";
         top3El.innerHTML = entries.map((e, idx) => {
@@ -1423,24 +1422,43 @@ const DailyLeaderboardUI = (() => {
           const name = (isMe && typeof AvatarStore !== "undefined" && typeof AvatarStore.getNickname === "function")
             ? AvatarStore.getNickname()
             : ((e && e.name) || "Player");
+          const avatarId = (isMe && typeof AvatarStore !== "undefined" && typeof AvatarStore.getCurrent === "function")
+            ? AvatarStore.getCurrent().id
+            : ((e && e.avatarId) || "shiba_pup");
           const score = Number(e && e.score) || 0;
+          const medal = medals[idx] || `#${idx + 1}`;
           return `
-            <div class="daily-top3-card flex flex-col items-center rounded-xl border text-center min-w-0 ${
-              isMe ? "border-[#32f58c] bg-[#32f58c]/15" : "border-white/10 bg-black/25"
+            <div class="daily-top3-row${isMe ? " is-me" : ""} flex items-center justify-between gap-2 rounded-xl border ${
+              isMe ? "" : "border-white/10 bg-black/25"
             }">
-              <span class="text-sm leading-none">${medals[idx] || `#${idx + 1}`}</span>
-              <span class="mt-0.5 w-full truncate text-[11px] font-black ${isMe ? "text-[#32f58c]" : "text-white"}">${escapeHtml(name)}</span>
-              <span class="text-[10px] font-extrabold tabular-nums text-[#ffe600]">${score} pts</span>
+              <div class="flex items-center gap-2 min-w-0">
+                <span class="daily-top3-medal">${medal}</span>
+                <span class="daily-top3-avatar flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/25 bg-[#2d0854]">${getAvatarSvg(avatarId)}</span>
+                <span class="daily-top3-name truncate font-black ${isMe ? "text-[#32f58c]" : "text-white"}">${escapeHtml(name)}</span>
+                ${isMe ? '<span class="shrink-0 rounded bg-[#32f58c]/20 px-1 py-0.5 text-[9px] font-black uppercase text-[#32f58c]">YOU</span>' : ""}
+              </div>
+              <span class="daily-top3-score shrink-0 font-black tabular-nums text-[#ffe600]">${score} pts</span>
             </div>
           `;
         }).join("");
         top3El.classList.remove("hidden");
         if (subEl) subEl.classList.add("hidden");
+        if (footerEl) {
+          const totalCount = Number(res.total) || 0;
+          if (res.myRank > 3 && res.myEntry) {
+            footerEl.textContent = `You: #${res.myRank} (${Number(res.myEntry.score) || 0} pts) · Full Top 10 →`;
+          } else if (totalCount > 3) {
+            footerEl.textContent = `See all ${totalCount} players & past days →`;
+          } else {
+            footerEl.textContent = "Full Top 10 & past days →";
+          }
+          footerEl.classList.remove("hidden");
+        }
       } else {
-        top3El.classList.add("grid-cols-3");
         top3El.innerHTML = "";
         top3El.classList.add("hidden");
         if (subEl) subEl.classList.remove("hidden");
+        if (footerEl) footerEl.classList.add("hidden");
       }
     }
   }

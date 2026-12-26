@@ -194,6 +194,10 @@ def run_static_checks(repo_root: Path) -> None:
         "formatStartErrorToast",
     ):
         assert lr_sym in lr_text, f"live-room.js missing room reliability symbol '{lr_sym}'"
+    css_text = (repo_root / "styles.css").read_text(encoding="utf-8")
+    for css_sym in ("container-name: lobby-slot", "container-name: results-slot", "--lobby-card-px"):
+        assert css_sym in css_text, f"styles.css missing responsive architecture token/container '{css_sym}'"
+    assert "@media (max-height: 700px)" not in css_text, "styles.css must not contain legacy @media (max-height: 700px) blocks"
     print(f"PASS [Static 3/3]: sw.js CORE_ASSETS & app.js MODULAR_ASSETS cover all {len(referenced)} local index.html refs + API bypass guard + 23 audio MP3s + {len(icon_refs)} icon/share assets present")
 
 
@@ -489,11 +493,24 @@ def run_e2e_checks(base_url: str) -> None:
             assert page.evaluate("() => document.getElementById('lobbyMiddleSlot').classList.contains('mode-party')"), "Expected mode-party restored in Party"
             assert_hidden(page, "#survivalDiffSection")
             assert (page.locator("#btnStartGame").text_content() or "").strip() == "START ROUND", "Expected START ROUND CTA in Party"
-            for vw, vh in ((375, 667), (430, 932), (390, 844)):
+            for vw, vh in ((430, 932), (430, 750), (390, 844), (390, 685), (375, 667)):
                 page.set_viewport_size({"width": vw, "height": vh})
                 page.wait_for_timeout(100)
                 assert_in_viewport(page, "#btnStartGame", f"party lobby {vw}x{vh}")
                 assert_no_overflow(page, f"party lobby {vw}x{vh}")
+                slot_metrics = page.evaluate(
+                    """() => {
+                      const slot = document.getElementById('lobbyMiddleSlot');
+                      const seg = document.querySelector('#lobbyMiddleSlot .seg-btn:not(.hidden)');
+                      return {
+                        ovY: slot ? Math.round(slot.scrollHeight - slot.clientHeight) : 0,
+                        segH: seg ? Math.round(seg.getBoundingClientRect().height) : 0,
+                      };
+                    }"""
+                )
+                assert slot_metrics["ovY"] <= 2, f"Expected no #lobbyMiddleSlot clipping on party lobby {vw}x{vh}, got {slot_metrics}"
+                if (vw, vh) in ((430, 932), (430, 750), (390, 844), (390, 685)):
+                    assert slot_metrics["segH"] >= 40, f"Expected Party .seg-btn height >= 40px on {vw}x{vh}, got {slot_metrics}"
             # Compact phone Option B check (320x520): summary card + single-source rules modal + clean restore
             page.set_viewport_size({"width": 320, "height": 520})
             page.wait_for_timeout(120)
@@ -841,6 +858,15 @@ def run_e2e_checks(base_url: str) -> None:
             page.click("#newAchBanner")
             assert_hidden(page, "#newAchBanner")
             assert "SmokeTest" in (page.locator("#podiumGrid").text_content() or ""), "Expected 'SmokeTest' in podium"
+            for vw, vh in ((390, 685), (430, 750)):
+                page.set_viewport_size({"width": vw, "height": vh})
+                page.wait_for_timeout(120)
+                grid_ov = page.evaluate(
+                    "() => { const g = document.getElementById('podiumGrid'); return Math.round(g.scrollHeight - g.clientHeight); }"
+                )
+                assert grid_ov <= 2, f"Expected 3-player #podiumGrid to fit cleanly on {vw}x{vh}, got overflow={grid_ov}px"
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(100)
 
             page.click("#resultsTabAlmost")
             page.wait_for_timeout(350)
@@ -1218,14 +1244,32 @@ def run_e2e_checks(base_url: str) -> None:
             assert page.locator("#dailyLobbyTop3 > *").count() == 3, "Expected 3 entries in #dailyLobbyTop3"
             assert_no_overflow(page, "daily completed lobby mobile")
 
-            # Verify compact iPhone SE viewport (375x667) fits cleanly without overflow, then restore 390x844
+            # Verify iPhone SE (375x667) shows hero Today's Ranking with Top 3, 320x520 collapses Top 3, then restore 390x844
             page.set_viewport_size({"width": 375, "height": 667})
             page.wait_for_timeout(120)
-            assert_hidden(page, "#dailyLobbyTop3")
+            assert_visible(page, "#dailyLobbyTop3")
+            heights_se = page.evaluate(
+                """() => ({
+                  rankH: document.getElementById('btnOpenDailyLeaderboard').getBoundingClientRect().height,
+                  weekH: document.getElementById('dailyWeekHistory').getBoundingClientRect().height,
+                })"""
+            )
+            assert heights_se["rankH"] > heights_se["weekH"], (
+                f"Expected #btnOpenDailyLeaderboard taller than #dailyWeekHistory at 375x667, got {heights_se}"
+            )
             assert_in_viewport(page, "#btnStartGame", "daily completed lobby 375x667")
             assert_no_overflow(page, "daily completed lobby 375x667")
+
+            page.set_viewport_size({"width": 320, "height": 520})
+            page.wait_for_timeout(120)
+            assert_hidden(page, "#dailyLobbyTop3")
+            assert_visible(page, "#btnOpenDailyLeaderboard")
+            assert_in_viewport(page, "#btnStartGame", "daily completed lobby 320x520")
+            assert_no_overflow(page, "daily completed lobby 320x520")
+
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(120)
+            assert_visible(page, "#dailyLobbyTop3")
 
             assert_visible(page, "#btnOpenDailyLeaderboard")
             page.click("#btnOpenDailyLeaderboard")

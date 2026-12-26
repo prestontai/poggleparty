@@ -2854,10 +2854,20 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v100";
+    const APP_VERSION = "v101";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v101",
+        date: "Dec 26, 2026",
+        title: "Bigger Daily Ranking & Adaptive Phone Layouts",
+        items: [
+          "Shifted Past 7 Days into a compact strip on Daily Completed so Today's Ranking expands into a hero card with full-width Top 3 avatar rows",
+          "Refactored mobile layouts to CSS design tokens and container queries tuned for Standard and Pro phones (both PWA and browser bars)",
+          "Kept Party buttons roomy at 40–50px and fixed a horizontal scroll clip on the Results pager when tapping the tally card"
+        ]
+      },
       {
         version: "v100",
         date: "Dec 26, 2026",

@@ -1,6 +1,24 @@
 :root {
       --pp-ink: #1e0338;
       --pp-tile-edge: #21033d;
+
+      /* Fluid Responsive Density Tokens */
+      --lobby-card-px: clamp(12px, 3.4vw, 20px);
+      --lobby-card-py: clamp(10px, 1.8dvh, 18px);
+      --lobby-gap: clamp(8px, 1.35dvh, 14px);
+      --section-px: clamp(10px, 3vw, 14px);
+      --section-py: clamp(8px, 1.4dvh, 14px);
+      --seg-py: clamp(9px, 1.45dvh, 14px);
+      --seg-fs: clamp(0.8rem, 1.6dvh, 0.94rem);
+      --mode-tab-py: clamp(10px, 1.65dvh, 14px);
+      --cta-py: clamp(12px, 1.85dvh, 17px);
+      --cta-fs: clamp(1.06rem, 2.3dvh, 1.28rem);
+      --dock-py: clamp(8px, 1.3dvh, 12px);
+      --party-card-max-h: 124px;
+      --party-live-max-h: 92px;
+      --daily-top3-max-h: 56px;
+      --results-pad-x: clamp(12px, 3.4vw, 20px);
+      --results-pad-y: clamp(10px, 1.6dvh, 18px);
     }
 
     .hidden { display: none !important; }
@@ -67,12 +85,21 @@
       padding-left: max(3px, env(safe-area-inset-left)) !important;
       padding-right: max(3px, env(safe-area-inset-right)) !important;
     }
-    @media (max-height: 700px) {
-      #screenLobby .lobby-main-card { padding: 10px 12px !important; }
-      #screenLobby .seg-btn { padding-top: 6px !important; padding-bottom: 6px !important; font-size: 0.75rem !important; }
-      #screenLobby #btnStartGame { padding-top: 10px !important; padding-bottom: 10px !important; font-size: 1.05rem !important; }
-      #screenLobby .lobby-dock-btn { padding-top: 7px !important; padding-bottom: 7px !important; }
-      #miniBoardGrid, #almostMiniBoardGrid { max-width: 148px !important; }
+    #screenLobby .lobby-main-card {
+      padding: var(--lobby-card-py) var(--lobby-card-px);
+    }
+    #screenLobby .mode-tab-btn {
+      padding-top: var(--mode-tab-py);
+      padding-bottom: var(--mode-tab-py);
+    }
+    #screenLobby #btnStartGame {
+      padding-top: var(--cta-py);
+      padding-bottom: var(--cta-py);
+      font-size: var(--cta-fs);
+    }
+    #screenLobby .lobby-dock-btn {
+      padding-top: var(--dock-py);
+      padding-bottom: var(--dock-py);
     }
     body.in-game #screenGame {
       flex: 1 1 0%;
@@ -93,11 +120,6 @@
       max-width: 100%;
       max-height: 100%;
       contain: layout style;
-    }
-    @media (max-height: 700px) {
-      #boardWrap {
-        width: min(100cqi, calc(100cqb - 8px), 440px);
-      }
     }
     #boardGrid {
       container-type: inline-size;
@@ -777,16 +799,6 @@
       background: linear-gradient(90deg, rgba(12, 126, 64, 0.42) 0%, rgba(28, 12, 72, 0.72) 100%);
       border: 2px solid rgba(50, 245, 140, 0.65);
     }
-    @media (max-height: 700px) {
-      #partyRoomBanner {
-        padding: 4px 8px !important;
-        margin-bottom: 4px !important;
-      }
-      #partyRoomBanner button {
-        padding-top: 2px !important;
-        padding-bottom: 2px !important;
-      }
-    }
     #roomQrContainer svg {
       display: block;
       width: 210px;
@@ -919,12 +931,6 @@
       background: #32f58c;
       color: #170838;
     }
-    @media (max-height: 700px) {
-      #swUpdateBanner {
-        padding: 4px 8px !important;
-        margin-bottom: 4px !important;
-      }
-    }
 
     /* Live Play Results Emoji Reactions */
     .reaction-bar-wrap {
@@ -1030,30 +1036,34 @@
       flex: 1 1 0%;
       min-height: 0;
       flex-direction: column;
-      gap: clamp(8px, 1.4dvh, 14px);
+      gap: var(--lobby-gap);
     }
     #lobbyMiddleSlot {
+      container-type: size;
+      container-name: lobby-slot;
       display: flex;
       flex: 1 1 0%;
       min-height: 0;
       flex-direction: column;
       justify-content: space-evenly;
-      gap: clamp(8px, 1.4dvh, 14px);
+      gap: var(--lobby-gap);
+      overflow-y: auto;
+      overscroll-behavior: contain;
     }
     #lobbyMiddleSlot.mode-party {
       justify-content: space-evenly;
-      gap: clamp(8px, 1.35dvh, 13px);
+      gap: var(--lobby-gap);
     }
     #lobbyMiddleSlot.mode-party > #gridMinLenSection:not(.hidden),
     #lobbyMiddleSlot.mode-party > #timerSection:not(.hidden),
     #lobbyMiddleSlot.mode-party > #partyPlayersSection:not(.hidden) {
       flex: 1 1 0%;
       min-height: 0;
-      max-height: 118px;
+      max-height: var(--party-card-max-h);
       border-radius: 1rem;
       border: 1.5px solid rgba(255, 255, 255, 0.14);
       background: rgba(0, 0, 0, 0.2);
-      padding: clamp(8px, 1.5dvh, 14px) 12px;
+      padding: var(--section-py) var(--section-px);
     }
     #lobbyMiddleSlot.mode-party > #gridMinLenSection:not(.hidden),
     #lobbyMiddleSlot.mode-party > #partyPlayersSection:not(.hidden) {
@@ -1069,9 +1079,9 @@
       font-size: clamp(0.66rem, 1.25dvh, 0.75rem);
     }
     #lobbyMiddleSlot.mode-party .seg-btn {
-      padding-top: clamp(10px, 1.6dvh, 15px);
-      padding-bottom: clamp(10px, 1.6dvh, 15px);
-      font-size: clamp(0.8rem, 1.65dvh, 0.94rem);
+      padding-top: var(--seg-py);
+      padding-bottom: var(--seg-py);
+      font-size: var(--seg-fs);
     }
     @keyframes partyPrefsPulse {
       0%, 100% { opacity: 0.96; }
@@ -1148,10 +1158,10 @@
       justify-content: center;
       flex: 0.78 1 0%;
       min-height: 0;
-      max-height: 88px;
+      max-height: var(--party-live-max-h);
       border: 2px solid rgba(50, 245, 140, 0.45);
       background: rgba(0, 0, 0, 0.26);
-      padding: clamp(9px, 1.5dvh, 14px) 14px;
+      padding: var(--section-py) var(--section-px);
     }
     .party-live-title {
       font-size: clamp(0.88rem, 1.9dvh, 1.05rem);
@@ -1191,8 +1201,8 @@
       flex: 1 1 0%;
       min-height: 0;
       flex-direction: column;
-      gap: clamp(10px, 1.8dvh, 16px);
-      padding: clamp(12px, 2dvh, 18px);
+      gap: clamp(8px, 1.3dvh, 13px);
+      padding: clamp(10px, 1.6dvh, 16px);
     }
     #dailyUnplayedView:not(.hidden) {
       display: flex;
@@ -1207,8 +1217,8 @@
       flex: 1 1 0%;
       min-height: 0;
       flex-direction: column;
-      justify-content: space-between;
-      gap: clamp(10px, 1.8dvh, 16px);
+      justify-content: flex-start;
+      gap: clamp(8px, 1.4dvh, 14px);
     }
     .daily-panel-title {
       font-size: clamp(0.95rem, 2.1dvh, 1.15rem);
@@ -1260,15 +1270,15 @@
     }
     .daily-week-wrap {
       display: flex;
-      flex: 1 1 0%;
+      flex: 0 0 auto;
       min-height: 0;
       flex-direction: column;
-      justify-content: center;
+      justify-content: flex-start;
     }
     .daily-week-grid {
-      flex: 1 1 0%;
+      flex: 0 0 auto;
       min-height: 0;
-      max-height: 112px;
+      max-height: none;
       align-items: stretch;
     }
     .daily-week-tap-hint {
@@ -1283,9 +1293,9 @@
       -webkit-appearance: none;
       width: 100%;
       height: 100%;
-      min-height: clamp(68px, 10.5dvh, 98px);
-      padding: clamp(8px, 1.3dvh, 12px) 1px;
-      gap: clamp(4px, 0.65dvh, 6px);
+      min-height: clamp(52px, 7.2dvh, 64px);
+      padding: 6px 1px;
+      gap: 2px;
       cursor: pointer;
       touch-action: manipulation;
       box-shadow: 0 2px 0 rgba(0, 0, 0, 0.28);
@@ -1302,35 +1312,88 @@
       outline-offset: 1px;
     }
     .daily-week-day {
-      font-size: clamp(0.625rem, 1.25dvh, 0.72rem);
+      font-size: clamp(0.6rem, 1.15dvh, 0.7rem);
       letter-spacing: 0;
       white-space: nowrap;
     }
     .daily-week-pts {
-      font-size: clamp(0.88rem, 2.05dvh, 1.08rem);
+      font-size: clamp(0.84rem, 1.85dvh, 1.02rem);
       line-height: 1;
     }
     .daily-week-rank {
-      font-size: clamp(0.62rem, 1.35dvh, 0.74rem);
+      font-size: clamp(0.6rem, 1.2dvh, 0.72rem);
       line-height: 1;
     }
     .daily-ranking-btn {
       display: flex;
       flex-direction: column;
-      justify-content: space-between;
-      flex: 1.05 1 0%;
-      min-height: 0;
-      max-height: 186px;
-      padding: clamp(12px, 2dvh, 18px) 14px;
-    }
-    #dailyLobbyTop3:not(.hidden) {
+      justify-content: flex-start;
       flex: 1 1 0%;
       min-height: 0;
-      align-items: stretch;
+      max-height: none;
+      gap: clamp(8px, 1.3dvh, 12px);
+      padding: clamp(11px, 1.8dvh, 16px) 13px;
     }
-    .daily-top3-card {
+    .daily-ranking-title {
+      font-size: clamp(0.92rem, 2dvh, 1.08rem);
+      line-height: 1.2;
+    }
+    #dailyLobbyTop3:not(.hidden) {
+      display: flex;
+      flex-direction: column;
+      flex: 1 1 0%;
+      min-height: 0;
       justify-content: center;
-      padding: clamp(6px, 1.1dvh, 12px) 6px;
+      gap: clamp(5px, 0.9dvh, 8px);
+    }
+    .daily-top3-row {
+      flex: 1 1 0%;
+      min-height: 36px;
+      max-height: var(--daily-top3-max-h);
+      padding: clamp(4px, 0.8dvh, 8px) 10px;
+    }
+    #resultsPagerViewport {
+      container-type: size;
+      container-name: results-slot;
+      overflow: hidden;
+      overflow: clip;
+    }
+    #resultsSlideSummary .bp-card,
+    #resultsSlideAlmost .bp-card,
+    #resultsSlideMissed .bp-card {
+      padding: var(--results-pad-y) var(--results-pad-x);
+    }
+    .daily-top3-row.is-me {
+      border-color: #32f58c;
+      background: rgba(50, 245, 140, 0.16);
+    }
+    .daily-top3-medal {
+      width: 1.35rem;
+      flex-shrink: 0;
+      text-align: center;
+      font-size: clamp(0.95rem, 2.05dvh, 1.15rem);
+      line-height: 1;
+    }
+    .daily-top3-avatar {
+      width: clamp(24px, 3.4dvh, 30px);
+      height: clamp(24px, 3.4dvh, 30px);
+    }
+    .daily-top3-name {
+      font-size: clamp(0.76rem, 1.55dvh, 0.9rem);
+      line-height: 1.15;
+    }
+    .daily-top3-score {
+      font-size: clamp(0.74rem, 1.5dvh, 0.88rem);
+      line-height: 1.15;
+    }
+    .daily-lobby-rank-footer {
+      margin-top: auto;
+      padding-top: 2px;
+      font-size: clamp(0.66rem, 1.25dvh, 0.75rem);
+      line-height: 1.2;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .daily-lb-nav {
       display: flex;
@@ -1486,110 +1549,132 @@
       height: 1px;
       background: rgba(255, 255, 255, 0.16);
     }
-    @media (max-height: 700px) {
-      .daily-lobby-top3,
-      .daily-rule-hint,
-      .survival-tier-desc {
+    /* =========================================================================
+       RESPONSIVE ARCHITECTURE: Container Queries + 3 Clean Viewport Tiers
+       - Container queries adapt panels to ACTUAL box height (works identically
+         for PWA mode, Chrome/Safari bars, banners, and OS font scaling).
+       - Tier 1 (Large / Pro): >=410px wide & >=740px tall
+       - Tier 2 (Compact / Zoomed): <=640px tall or <=350px wide (matches app.js)
+       - Tier 3 (Narrow width): <=360px wide
+       ========================================================================= */
+
+    /* A) Lobby middle slot container queries */
+    @container lobby-slot (max-height: 365px) {
+      #lobbyMiddleSlot.mode-party > #gridMinLenSection:not(.hidden),
+      #lobbyMiddleSlot.mode-party > #timerSection:not(.hidden),
+      #lobbyMiddleSlot.mode-party > #partyPlayersSection:not(.hidden) {
+        flex: 1 1 0%;
+        max-height: none;
+        padding: 7px 11px;
+      }
+      #lobbyMiddleSlot.mode-party .seg-btn {
+        padding-top: 9px;
+        padding-bottom: 9px;
+        font-size: 0.82rem;
+      }
+      .party-live-btn:not(.hidden) {
+        flex: 0.85 1 0%;
+        max-height: 76px;
+        padding: 8px 12px;
+      }
+      .daily-rule-hint {
         display: none !important;
       }
       #dailySummaryPanel:not(.hidden) {
-        padding: 10px 12px;
-        gap: 8px;
+        padding: 9px 11px;
+        gap: 7px;
       }
       .daily-rule-tile {
         min-height: 64px;
         padding: 8px 6px;
       }
       .daily-week-cell {
-        min-height: 58px;
-        padding: 6px 2px;
-        gap: 3px;
+        min-height: 48px;
+        padding: 4px 1px;
+        gap: 2px;
       }
       .daily-ranking-btn {
-        flex: 0 0 auto;
-        padding: 10px 12px;
+        flex: 1 1 0%;
+        min-height: 0;
+        padding: 9px 11px;
+        gap: 6px;
+      }
+      .daily-top3-row {
+        min-height: 32px;
+        max-height: 46px;
+        padding: 4px 9px;
+      }
+      .daily-top3-avatar {
+        width: 24px;
+        height: 24px;
+      }
+      .daily-lobby-rank-footer {
+        font-size: 10.5px;
       }
       #survivalSummaryPanel:not(.hidden) {
         padding: 8px 10px;
         gap: 6px;
       }
       .survival-rule-tile {
-        min-height: 50px;
+        min-height: 52px;
         padding: 6px 4px;
       }
       .survival-tier-desc {
-        display: block !important;
         padding: 4px 8px;
-        font-size: 10px;
+        font-size: 10.5px;
         line-height: 1.25;
-      }
-      #lobbyMiddleSlot.mode-party > #gridMinLenSection:not(.hidden),
-      #lobbyMiddleSlot.mode-party > #timerSection:not(.hidden),
-      #lobbyMiddleSlot.mode-party > #partyPlayersSection:not(.hidden) {
-        padding: 6px 10px;
-        flex: 0 0 auto;
-        max-height: none;
-      }
-      .party-live-btn:not(.hidden) {
-        flex: 0 0 auto;
-        padding: 8px 12px;
-      }
-      .party-live-sub {
-        display: none;
       }
       #lobbyMiddleSlot.mode-live-room > #gridMinLenSection:not(.hidden),
       #lobbyMiddleSlot.mode-live-room > #timerSection:not(.hidden) {
         padding: 6px 8px;
       }
-      #resultsPromoCard {
-        margin-top: 6px;
-      }
     }
 
-    /* Compact / Zoomed Phones (Option B: zero-overlap scrollable middle & results tabs) */
-    @media (max-height: 640px), (max-width: 350px) {
-      #screenLobby .lobby-main-card {
-        padding: 10px 11px !important;
+    @container lobby-slot (max-height: 325px) {
+      .party-live-sub {
+        display: none;
       }
-      #lobbyMiddleSlot {
-        justify-content: flex-start !important;
-        overflow-y: auto;
-        overscroll-behavior: contain;
-        gap: 8px;
-        padding-right: 1px;
-      }
-      #lobbyMiddleSlot.mode-party {
-        justify-content: center !important;
-      }
-      #lobbyMiddleSlot.mode-party .party-compact-summary:not(.hidden) {
-        padding: 13px 13px;
-      }
-      #lobbyMiddleSlot.mode-party .party-live-btn:not(.hidden) {
-        padding: 12px 13px;
-      }
-      #lobbyMiddleSlot.mode-party .party-live-sub {
+      #partyCompactSummary:not(.hidden) ~ #btnLobbyLivePlay .party-live-sub {
         display: block;
         font-size: 11px;
       }
-      #dailySummaryPanel:not(.hidden),
-      #survivalSummaryPanel:not(.hidden) {
-        flex: 0 0 auto;
-        gap: 8px;
-        padding: 10px;
+      #lobbyMiddleSlot.mode-party .seg-btn {
+        padding-top: 8px;
+        padding-bottom: 8px;
       }
-      #dailyUnplayedView:not(.hidden),
+    }
+
+    @container lobby-slot (max-height: 295px) {
+      #dailySummaryPanel:not(.hidden) {
+        flex: 1 1 0%;
+        min-height: 0;
+        gap: 5px;
+        padding: 7px 9px;
+      }
+      #dailyUnplayedView:not(.hidden) {
+        flex: 1 1 0%;
+        min-height: 0;
+        overflow-y: auto;
+        gap: 6px;
+      }
       #dailyCompletedView:not(.hidden) {
-        flex: 0 0 auto;
-        gap: 8px;
+        flex: 1 1 0%;
+        min-height: 0;
+        gap: 5px;
       }
-      #dailySummaryPanel > div:first-child,
-      #survivalSummaryPanel > div:first-child {
-        flex-wrap: wrap;
-        row-gap: 4px;
+      #dailySummaryPanel > div:first-child {
+        flex-wrap: nowrap;
+        gap: 4px;
+      }
+      #dailyPanelDate {
+        font-size: 13px;
+        min-width: 0;
+        overflow: hidden;
+        text-overflow: ellipsis;
       }
       #dailyPanelStreak {
-        font-size: 10px;
-        padding: 2px 7px;
+        font-size: 9.5px;
+        padding: 2px 6px;
       }
       .daily-rules-grid,
       .survival-rules-grid {
@@ -1608,20 +1693,71 @@
         max-height: none;
         padding: 8px 10px;
       }
-      .daily-week-cell {
-        min-height: 52px;
-        padding: 4px 1px;
+      .daily-week-wrap > div:first-child {
+        margin-bottom: 2px;
+        font-size: 10.5px;
       }
       .daily-week-tap-hint {
         display: none;
       }
+      .daily-week-cell {
+        min-height: 40px;
+        padding: 2px 1px;
+        gap: 1px;
+      }
+      .daily-week-day,
+      .daily-week-rank {
+        font-size: 9.5px;
+      }
+      .daily-week-pts {
+        font-size: 13px;
+      }
       .daily-ranking-btn {
+        flex: 1 1 0%;
+        min-height: 0;
+        padding: 7px 9px;
+        gap: 4px;
+      }
+      .daily-ranking-title {
+        font-size: 14px;
+      }
+      #dailyLobbyTop3:not(.hidden) {
+        gap: 3px;
+        justify-content: space-between;
+      }
+      .daily-top3-row {
+        flex: 1 1 0%;
+        min-height: 26px;
+        max-height: 36px;
+        padding: 2px 7px;
+      }
+      .daily-top3-medal {
+        width: 18px;
+        font-size: 13px;
+      }
+      .daily-top3-avatar {
+        width: 20px;
+        height: 20px;
+      }
+      .daily-top3-name,
+      .daily-top3-score {
+        font-size: 12px;
+      }
+      .daily-lobby-rank-footer {
+        display: none !important;
+      }
+      #survivalSummaryPanel:not(.hidden) {
         flex: 0 0 auto;
-        padding: 9px 11px;
+        gap: 7px;
+        padding: 9px;
+      }
+      #survivalSummaryPanel > div:first-child {
+        flex-wrap: wrap;
+        row-gap: 4px;
       }
       .survival-rule-tile {
-        min-height: 48px;
-        padding: 5px 2px;
+        min-height: 46px;
+        padding: 4px 2px;
       }
       .survival-rule-val {
         font-size: 0.8rem;
@@ -1634,11 +1770,163 @@
         flex: 0 0 auto;
         max-height: 92px;
       }
+    }
+
+    @container lobby-slot (max-height: 215px) {
+      .daily-lobby-top3 {
+        display: none !important;
+      }
+      .daily-ranking-btn {
+        flex: 0 0 auto;
+        padding: 8px 10px;
+        gap: 3px;
+      }
+      .daily-lobby-rank-footer:not(.hidden) {
+        display: block !important;
+        text-align: left;
+        font-size: 10.5px;
+        margin-top: 0;
+      }
+    }
+
+    /* B) Results pager viewport container queries */
+    @container results-slot (max-height: 525px) {
+      #resultsSlideSummary .bp-card {
+        padding: 10px 12px;
+      }
+      #winnerHeadline {
+        font-size: 1.08rem;
+      }
+      #podiumGrid {
+        margin-top: 6px;
+        gap: 6px;
+      }
+      .podium-card > button {
+        padding: 7px 10px;
+      }
+      #liveReactionBar {
+        margin-top: 6px;
+        padding-top: 6px;
+      }
+      .reaction-btn {
+        height: 2rem;
+        font-size: 1.05rem;
+      }
+      #miniBoardGrid,
+      #almostMiniBoardGrid {
+        max-width: 148px !important;
+      }
+      #resultsPromoCard {
+        margin-top: 6px;
+      }
+    }
+
+    @container results-slot (max-height: 410px) {
+      #resultsSlideSummary .text-purple-200\/75 {
+        display: none;
+      }
+      #resultsSlideAlmost .bp-card,
+      #resultsSlideMissed .bp-card {
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+      }
+      #panelAlmostWords,
+      #panelMissedWords {
+        flex: 0 0 auto !important;
+        overflow: visible !important;
+        gap: 8px;
+      }
+      #almostWordsList,
+      #missedWordsList {
+        flex: 0 0 auto !important;
+        overflow: visible !important;
+      }
+      #miniBoardGrid,
+      #almostMiniBoardGrid {
+        max-width: 132px !important;
+        padding: 6px !important;
+      }
+    }
+
+    /* C1) Tier 1 — Large / Pro Phones (430×932 PWA, 430×750 Web, Pro Max / Ultra) */
+    @media (min-width: 410px) and (min-height: 740px) {
+      :root {
+        --lobby-card-px: 20px;
+        --lobby-card-py: 18px;
+        --lobby-gap: 13px;
+        --section-px: 14px;
+        --section-py: 13px;
+        --seg-py: 13px;
+        --seg-fs: 0.94rem;
+        --mode-tab-py: 14px;
+        --cta-py: 17px;
+        --cta-fs: 1.25rem;
+        --dock-py: 12px;
+        --party-card-max-h: 136px;
+        --party-live-max-h: 102px;
+        --daily-top3-max-h: 64px;
+        --results-pad-x: 18px;
+        --results-pad-y: 16px;
+      }
+      .daily-week-cell {
+        min-height: clamp(56px, 7.6dvh, 72px);
+      }
+      .daily-top3-avatar {
+        width: 30px;
+        height: 30px;
+      }
+      .daily-top3-name,
+      .daily-top3-score {
+        font-size: 0.92rem;
+      }
+    }
+
+    /* C2) Tier 2 — Compact / Zoomed Phones (aligned 1:1 with compactLobbyMq in app.js) */
+    @media (max-height: 640px), (max-width: 350px) {
+      :root {
+        --lobby-card-px: 11px;
+        --lobby-card-py: 10px;
+        --lobby-gap: 7px;
+        --mode-tab-py: 8px;
+        --cta-py: 10px;
+        --cta-fs: 1rem;
+        --dock-py: 6px;
+      }
+      #partyRoomBanner {
+        padding: 4px 8px !important;
+        margin-bottom: 4px !important;
+      }
+      #partyRoomBanner button {
+        padding-top: 2px !important;
+        padding-bottom: 2px !important;
+      }
+      #swUpdateBanner {
+        padding: 4px 8px !important;
+        margin-bottom: 4px !important;
+      }
+      #lobbyMiddleSlot {
+        justify-content: flex-start !important;
+        padding-right: 1px;
+      }
+      #lobbyMiddleSlot.mode-party {
+        justify-content: center !important;
+      }
+      #lobbyMiddleSlot.mode-party .party-compact-summary:not(.hidden) {
+        padding: 13px 13px;
+      }
+      #lobbyMiddleSlot.mode-party .party-live-btn:not(.hidden) {
+        padding: 12px 13px;
+      }
+      #lobbyMiddleSlot.mode-party .party-live-sub {
+        display: block;
+        font-size: 11px;
+      }
       #screenLobby .lobby-dock-grid {
         gap: 6px;
       }
       #screenLobby .lobby-dock-btn {
-        padding: 6px 4px !important;
+        padding-left: 4px !important;
+        padding-right: 4px !important;
       }
       #screenLobby .lobby-dock-title {
         font-size: 10px !important;
@@ -1665,41 +1953,14 @@
         padding-bottom: 4px;
         font-size: 10.5px;
       }
-      #resultsSlideSummary .bp-card,
-      #resultsSlideAlmost .bp-card,
-      #resultsSlideMissed .bp-card {
-        padding: 10px 12px !important;
-      }
-      #resultsSlideSummary .text-purple-200\/75 {
-        display: none;
-      }
-      #resultsSlideAlmost .bp-card,
-      #resultsSlideMissed .bp-card {
-        overflow-y: auto !important;
-        overscroll-behavior: contain;
-      }
-      #panelAlmostWords,
-      #panelMissedWords {
-        flex: 0 0 auto !important;
-        overflow: visible !important;
-        gap: 8px;
-      }
-      #almostWordsList,
-      #missedWordsList {
-        flex: 0 0 auto !important;
-        overflow: visible !important;
-      }
-      #miniBoardGrid,
-      #almostMiniBoardGrid {
-        max-width: 132px !important;
-        padding: 6px !important;
-      }
       #scoreboardActionBar button {
         padding-top: 8px;
         padding-bottom: 8px;
         font-size: 0.78rem;
       }
     }
+
+    /* C3) Tier 3 — Narrow width polish */
     @media (max-width: 360px) {
       #partyPlayersSection {
         grid-template-columns: 1fr;
