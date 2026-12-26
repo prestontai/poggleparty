@@ -2315,6 +2315,7 @@ const PartyPrefsStore = (() => {
         group.querySelectorAll(".seg-btn").forEach((btn) => btn.classList.remove("active"));
       });
     }
+    if (typeof renderPartyCompactSummary === "function") renderPartyCompactSummary();
   }
 
   function clearHydrationHandles() {

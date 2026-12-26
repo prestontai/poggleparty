@@ -1,24 +1,24 @@
 // Poggle Party Offline Service Worker (Modular PWA + GitHub Pages + Airplane/Captive-Portal Proof)
-const CACHE_NAME = "poggle-party-pwa-v99";
+const CACHE_NAME = "poggle-party-pwa-v100";
 const AUDIO_CACHE_NAME = "poggle-party-audio-v1";
 const CORE_ASSETS = [
   "./",
   "./index.html",
   "./manifest.json",
   "./firebase-applet-config.json",
-  "./tailwind.css?v=v99",
-  "./styles.css?v=v99",
-  "./data.js?v=v99",
-  "./audio.js?v=v99",
-  "./avatars.js?v=v99",
-  "./qr.js?v=v99",
-  "./engine.js?v=v99",
-  "./storage.js?v=v99",
-  "./themes.js?v=v99",
-  "./live-room.js?v=v99",
-  "./app.js?v=v99",
-  "./scoreboard.js?v=v99",
-  "./multiplayer.js?v=v99",
+  "./tailwind.css?v=v100",
+  "./styles.css?v=v100",
+  "./data.js?v=v100",
+  "./audio.js?v=v100",
+  "./avatars.js?v=v100",
+  "./qr.js?v=v100",
+  "./engine.js?v=v100",
+  "./storage.js?v=v100",
+  "./themes.js?v=v100",
+  "./live-room.js?v=v100",
+  "./app.js?v=v100",
+  "./scoreboard.js?v=v100",
+  "./multiplayer.js?v=v100",
   "./icons/favicon.svg",
   "./icons/icon-192.png",
   "./icons/apple-touch-icon.png"

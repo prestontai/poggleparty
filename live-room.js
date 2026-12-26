@@ -66,6 +66,9 @@ const LiveRoomController = (() => {
   let pendingStartAtTimer = null;
   let roomWatchdogTimer = null;
   let lastForegroundSyncAt = 0;
+  let lastHiddenAt = 0;
+  let lastForegroundSyncForced = false;
+  let suppressReenterKey = "";
   let waitingGraceExpired = false;
   let hostCanSkipSync = false;
   let mySubmitInFlight = false;
@@ -89,6 +92,31 @@ const LiveRoomController = (() => {
   let wired = false;
   let subscribed = false;
   let subscribeAttempts = 0;
+
+  function shouldForceResumeSync({ reason = "", hiddenMs = 0, lastStreamAt = 0, nowMs = Date.now() } = {}) {
+    const safeHiddenMs = Number(hiddenMs) || 0;
+    const safeLastStreamAt = Number(lastStreamAt) || 0;
+    const streamStale = !safeLastStreamAt || (nowMs - safeLastStreamAt) > 12000;
+    const forceReattach = reason === "online" || reason === "bfcache" || safeHiddenMs >= 5000 || streamStale;
+    const recoverNetwork = reason === "online" || reason === "bfcache" || safeHiddenMs >= 60000;
+    const forceTokenRefresh = safeHiddenMs >= 30 * 60 * 1000;
+    return { forceReattach, recoverNetwork, forceTokenRefresh, streamStale };
+  }
+
+  function formatStartErrorToast(errReason, totalSlots) {
+    const r = String(errReason || "");
+    if (r === "need-players" || (!r && Number(totalSlots) < 2)) {
+      return "Need at least 2 players (or add a bot) to start.";
+    }
+    if (r === "not-host") return "Another player is now hosting this room.";
+    if (r === "room-closed") return "This room was closed.";
+    if (r === "round-limit") return "Room round limit reached — create a new room.";
+    if (r === "offline") return "You appear offline — reconnect and try again.";
+    if (r === "deadline-exceeded" || r === "unavailable" || r === "unauthenticated" || r === "timeout") {
+      return "Connection timed out — reconnecting room, tap Start again.";
+    }
+    return "Could not start next round — please try again.";
+  }
 
   function clearSyncTimers() {
     if (waitingGraceTimer) { clearTimeout(waitingGraceTimer); waitingGraceTimer = null; }
@@ -114,15 +142,35 @@ const LiveRoomController = (() => {
       if (document.hidden || !isInRoom() || !window.LiveParty || typeof window.LiveParty.refreshRoomState !== "function") {
         return;
       }
+      const now = Date.now();
+      const lastRoomStreamAt = typeof window.LiveParty.getLastRoomStreamSnapAt === "function"
+        ? window.LiveParty.getLastRoomStreamSnapAt()
+        : (typeof window.LiveParty.getLastStreamSnapAt === "function"
+            ? window.LiveParty.getLastStreamSnapAt()
+            : (typeof window.LiveParty.getLastRoomSnapAt === "function" ? window.LiveParty.getLastRoomSnapAt() : 0));
+      const lastAnyStreamAt = typeof window.LiveParty.getLastStreamSnapAt === "function"
+        ? window.LiveParty.getLastStreamSnapAt()
+        : lastRoomStreamAt;
+      const lastPollAt = typeof window.LiveParty.getLastRoomSnapAt === "function"
+        ? window.LiveParty.getLastRoomSnapAt()
+        : 0;
       const playingLocally = State.screen === "game"
         && State.isLiveRound
         && State.timeLeft > 0
         && !State.inCountdown
         && lpState.room
         && lpState.room.status === "playing";
-      if (playingLocally) return;
-      const lastAt = typeof window.LiveParty.getLastRoomSnapAt === "function" ? window.LiveParty.getLastRoomSnapAt() : 0;
-      if (lastAt > 0 && Date.now() - lastAt < 3500) return;
+      if (playingLocally) {
+        const streamSilent = !lastAnyStreamAt || (now - lastAnyStreamAt) > 15000;
+        const pollStale = !lastPollAt || (now - lastPollAt) > 12000;
+        if (!streamSilent || !pollStale) return;
+        window.LiveParty.refreshRoomState({
+          includeSubmissions: false,
+          reattachIfStale: true
+        }).catch(() => {});
+        return;
+      }
+      if (lastRoomStreamAt > 0 && now - lastRoomStreamAt < 3500) return;
       window.LiveParty.refreshRoomState({
         includeSubmissions: State.screen === "scoreboard" && State.isLiveRound,
         reattachIfStale: true
@@ -193,7 +241,10 @@ const LiveRoomController = (() => {
     peerWordsCache.clear();
     if (resetRematch) resetRematchTracking();
     clearSyncTimers();
-    if (clearRoomCode) stopRoomSyncWatchdog();
+    if (clearRoomCode) {
+      suppressReenterKey = "";
+      stopRoomSyncWatchdog();
+    }
   }
 
   function syncStarsStorageForRoom(roomCode) {
@@ -889,14 +940,16 @@ const LiveRoomController = (() => {
         if (startMs > 0) {
           if (pendingStartAtTimer) { clearTimeout(pendingStartAtTimer); pendingStartAtTimer = null; }
           const key = `${r.roomCode}|${r.boardNum}|${r.roundSeed}`;
+          if (key !== suppressReenterKey) suppressReenterKey = "";
           const myUid = lpState.user ? lpState.user.uid : "";
           const myDoc = myUid ? lpState.players.find(p => p.uid === myUid) : null;
           const alreadySubmittedThisRound = !!(myDoc && (myDoc.hasSubmissionDoc || Number(myDoc.submittedRound) === Number(r.boardNum)));
           const remMs = (window.LiveParty && typeof window.LiveParty.getPlayingRoomRemainingMs === "function")
             ? window.LiveParty.getPlayingRoomRemainingMs(r)
             : 99999;
-          const shouldEnterRound = key !== activeRoundKey
-            || (State.screen !== "game" && State.screen !== "scoreboard" && !alreadySubmittedThisRound && remMs > 1500);
+          const shouldEnterRound = key !== suppressReenterKey
+            && (key !== activeRoundKey
+              || (State.screen !== "game" && State.screen !== "scoreboard" && !alreadySubmittedThisRound && remMs > 1500));
           if (shouldEnterRound) {
             currentRoundIsRematch = !!(
               r.roomCode === lastRoundRoom
@@ -942,9 +995,9 @@ const LiveRoomController = (() => {
           pendingStartAtTimer = setTimeout(() => {
             pendingStartAtTimer = null;
             if (isInRoom() && window.LiveParty && typeof window.LiveParty.refreshRoomState === "function") {
-              window.LiveParty.refreshRoomState({ reattachIfStale: true }).catch(() => {});
+              window.LiveParty.refreshRoomState({ reattachIfStale: true, forceReattach: true }).catch(() => {});
             }
-          }, 1500);
+          }, 1000);
         }
       } else if (r.status === "finished") {
         if (pendingStartAtTimer) { clearTimeout(pendingStartAtTimer); pendingStartAtTimer = null; }
@@ -955,6 +1008,7 @@ const LiveRoomController = (() => {
           renderScoreboard(true);
         }
       } else if (r.status === "lobby") {
+        suppressReenterKey = "";
         if (pendingStartAtTimer) { clearTimeout(pendingStartAtTimer); pendingStartAtTimer = null; }
         if ((State.screen === "game" || State.screen === "scoreboard") && State.isLiveRound && !isHost()) {
           clearTimers();
@@ -1071,7 +1125,7 @@ const LiveRoomController = (() => {
     return !!(isHost() && hostCanSkipSync && isWaitingForSubmissions());
   }
 
-  async function retrySyncNow() {
+  async function retrySyncNow({ forceReattach = false, recoverNetwork = false, forceTokenRefresh = false } = {}) {
     if (!isInRoom() || !window.LiveParty) return;
     if (
       pendingOwnSubmit
@@ -1093,7 +1147,13 @@ const LiveRoomController = (() => {
     }
     try {
       if (typeof window.LiveParty.refreshRoomState === "function") {
-        await window.LiveParty.refreshRoomState({ includeSubmissions: true, reattachIfStale: true });
+        await window.LiveParty.refreshRoomState({
+          includeSubmissions: true,
+          reattachIfStale: true,
+          forceReattach,
+          recoverNetwork,
+          forceTokenRefresh
+        });
       } else if (typeof window.LiveParty.ensureSubmissionsLoaded === "function") {
         await window.LiveParty.ensureSubmissionsLoaded();
       }
@@ -1340,12 +1400,10 @@ const LiveRoomController = (() => {
     try {
       const ok = await window.LiveParty.startRound(isRematch);
       if (!ok && typeof showUpdateToast === "function") {
-        showUpdateToast(
-          totalSlots < 2
-            ? "Need at least 2 players (or add a bot) to start."
-            : "Could not start next round — please try again.",
-          true
-        );
+        const errReason = typeof window.LiveParty.getLastStartError === "function"
+          ? window.LiveParty.getLastStartError()
+          : "";
+        showUpdateToast(formatStartErrorToast(errReason, totalSlots), true);
       }
     } catch (_) {
       if (typeof showUpdateToast === "function") showUpdateToast("Could not start round — check connection.", true);
@@ -1359,6 +1417,7 @@ const LiveRoomController = (() => {
 
   async function hostReturnToLobby() {
     if (!window.LiveParty || !isHost()) return;
+    suppressReenterKey = activeRoundKey;
     resetLiveRoundState({ clearCountdown: false, resetRematch: false });
     try { await window.LiveParty.returnToRoomLobby(); } catch (_) {}
   }
@@ -1762,33 +1821,48 @@ const LiveRoomController = (() => {
       pushHostSettings({ botSkill: val });
     });
 
-    const syncOnResumeOrReconnect = () => {
-      if (document.hidden || !isInRoom() || !window.LiveParty) return;
+    const syncOnResumeOrReconnect = ({ reason = "", hiddenMs = 0 } = {}) => {
+      if (document.hidden) return;
       const now = Date.now();
-      if (now - lastForegroundSyncAt < 1500) return;
+      const effectiveHiddenMs = Math.max(Number(hiddenMs) || 0, lastHiddenAt > 0 ? (now - lastHiddenAt) : 0);
+      lastHiddenAt = 0;
+      if (!isInRoom() || !window.LiveParty) return;
+      const lastStreamAt = typeof window.LiveParty.getLastStreamSnapAt === "function"
+        ? window.LiveParty.getLastStreamSnapAt()
+        : (typeof window.LiveParty.getLastRoomSnapAt === "function" ? window.LiveParty.getLastRoomSnapAt() : 0);
+      const plan = shouldForceResumeSync({ reason, hiddenMs: effectiveHiddenMs, lastStreamAt, nowMs: now });
+      if (now - lastForegroundSyncAt < 1500 && !(plan.forceReattach && !lastForegroundSyncForced)) return;
       lastForegroundSyncAt = now;
+      lastForegroundSyncForced = plan.forceReattach;
       if (
         pendingOwnSubmit
         && pendingOwnSubmit.roundKey === activeRoundKey
         && typeof window.LiveParty.isSubmitWindowClosed === "function"
         && !window.LiveParty.isSubmitWindowClosed()
       ) {
-        retrySyncNow().catch(() => {});
+        retrySyncNow(plan).catch(() => {});
         return;
       }
       if (typeof window.LiveParty.refreshRoomState === "function") {
         window.LiveParty.refreshRoomState({
           includeSubmissions: State.screen === "scoreboard" && State.isLiveRound,
-          reattachIfStale: true
+          reattachIfStale: true,
+          forceReattach: plan.forceReattach,
+          recoverNetwork: plan.recoverNetwork,
+          forceTokenRefresh: plan.forceTokenRefresh
         }).catch(() => {});
       }
     };
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden) syncOnResumeOrReconnect();
+      if (document.hidden) {
+        lastHiddenAt = Date.now();
+      } else {
+        syncOnResumeOrReconnect({ reason: "visibility" });
+      }
     });
-    window.addEventListener("focus", syncOnResumeOrReconnect);
-    window.addEventListener("pageshow", syncOnResumeOrReconnect);
-    window.addEventListener("online", syncOnResumeOrReconnect);
+    window.addEventListener("focus", () => syncOnResumeOrReconnect({ reason: "focus" }));
+    window.addEventListener("pageshow", (e) => syncOnResumeOrReconnect({ reason: e && e.persisted ? "bfcache" : "pageshow" }));
+    window.addEventListener("online", () => syncOnResumeOrReconnect({ reason: "online" }));
   }
 
   return {
@@ -1804,6 +1878,8 @@ const LiveRoomController = (() => {
     canHostSkipSync,
     getPendingSyncNames,
     retrySyncNow,
+    shouldForceResumeSync,
+    formatStartErrorToast,
     onValidWord,
     onRoundFinished,
     pushHostSettings,

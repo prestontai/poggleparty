@@ -168,6 +168,32 @@ def run_static_checks(repo_root: Path) -> None:
     assert "fetchPartyPrefs" in mp_text and "savePartyPrefs" in mp_text, (
         "multiplayer.js must implement fetchPartyPrefs and savePartyPrefs"
     )
+    for mp_sym in (
+        "initializeFirestore",
+        "experimentalAutoDetectLongPolling",
+        "getDocFromServer",
+        "disableNetwork",
+        "enableNetwork",
+        "recoverFirestoreConnection",
+        "withRoomTimeout",
+        "getLastStreamSnapAt",
+        "getLastStartError",
+        "needs-finish",
+    ):
+        assert mp_sym in mp_text, f"multiplayer.js missing room reliability symbol '{mp_sym}'"
+    start_round_match = re.search(r"async\s+function\s+startRound\b.*?\n\}", mp_text, re.DOTALL)
+    assert start_round_match and "runTransaction" in start_round_match.group(0), (
+        "multiplayer.js startRound must use runTransaction"
+    )
+    lr_text = (repo_root / "live-room.js").read_text(encoding="utf-8")
+    for lr_sym in (
+        "getLastStreamSnapAt",
+        "forceReattach",
+        "getLastStartError",
+        "shouldForceResumeSync",
+        "formatStartErrorToast",
+    ):
+        assert lr_sym in lr_text, f"live-room.js missing room reliability symbol '{lr_sym}'"
     print(f"PASS [Static 3/3]: sw.js CORE_ASSETS & app.js MODULAR_ASSETS cover all {len(referenced)} local index.html refs + API bypass guard + 23 audio MP3s + {len(icon_refs)} icon/share assets present")
 
 
@@ -343,14 +369,15 @@ def run_e2e_checks(base_url: str) -> None:
             modal_parents_ok = page.evaluate(
                 """() => {
                   const ids = ["helpModal", "settingsModal", "avatarPickerModal", "gameMenuModal",
-                    "partyRoomModal", "leaveRoomConfirmModal", "dailyEndConfirmModal", "dailyLeaderboardModal"];
+                    "partyRoomModal", "leaveRoomConfirmModal", "dailyEndConfirmModal", "dailyLeaderboardModal",
+                    "partyRulesModal"];
                   return ids.every(id => {
                     const el = document.getElementById(id);
                     return !!el && el.parentElement === document.body;
                   });
                 }"""
             )
-            assert modal_parents_ok, "Expected all 8 modals to be direct children of document.body (outside <main>)"
+            assert modal_parents_ok, "Expected all 9 modals to be direct children of document.body (outside <main>)"
             boot_theme = page.evaluate(
                 """() => {
                   const booting = document.documentElement.classList.contains("app-booting");
@@ -467,6 +494,20 @@ def run_e2e_checks(base_url: str) -> None:
                 page.wait_for_timeout(100)
                 assert_in_viewport(page, "#btnStartGame", f"party lobby {vw}x{vh}")
                 assert_no_overflow(page, f"party lobby {vw}x{vh}")
+            # Compact phone Option B check (320x520): summary card + single-source rules modal + clean restore
+            page.set_viewport_size({"width": 320, "height": 520})
+            page.wait_for_timeout(120)
+            assert_visible(page, "#partyCompactSummary")
+            assert_in_viewport(page, "#btnStartGame", "compact party lobby 320x520")
+            assert_no_overflow(page, "compact party lobby 320x520")
+            page.click("#btnOpenPartyRules")
+            assert_visible(page, "#partyRulesModal")
+            page.click("#btnDonePartyRules")
+            assert_hidden(page, "#partyRulesModal")
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(120)
+            assert_hidden(page, "#partyCompactSummary")
+            assert page.evaluate("() => document.getElementById('gridMinLenSection').parentElement.id === 'lobbyMiddleSlot'"), "Expected rule controls restored to #lobbyMiddleSlot on normal viewport"
             page.click("#btnLobbyLivePlay")
             assert_visible(page, "#partyRoomModal")
             page.click("#btnClosePartyRoom")
@@ -720,6 +761,25 @@ def run_e2e_checks(base_url: str) -> None:
             page.click("#btnCloseGameMenu")
             assert_hidden(page, "#gameMenuModal")
             assert page.evaluate("() => State.isPaused === false"), "Expected closing Game Menu to resume offline round"
+
+            # Compact phone game screen check (320x520): hide #liveWordBar, board clears #gameActionBar
+            page.set_viewport_size({"width": 320, "height": 520})
+            page.wait_for_timeout(120)
+            assert_hidden(page, "#liveWordBar")
+            clearance = page.evaluate(
+                """() => {
+                  const boardBox = document.getElementById('boardWrap').getBoundingClientRect();
+                  const actionBox = document.getElementById('gameActionBar').getBoundingClientRect();
+                  return { boardBottom: boardBox.bottom, actionTop: actionBox.top };
+                }"""
+            )
+            assert clearance["boardBottom"] + 4 <= clearance["actionTop"], (
+                f"Expected #boardWrap to clear #gameActionBar on 320x520, got {clearance}"
+            )
+            assert_no_overflow(page, "compact party game 320x520")
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(120)
+            assert_visible(page, "#liveWordBar")
 
             board_snapshot = page.evaluate("() => State.board.slice()")
             page.evaluate("() => { State.timeLeft = 0; endRound(); }")
@@ -2476,14 +2536,46 @@ def run_e2e_checks(base_url: str) -> None:
             assert open_rooms_live_ok.get("ok"), f"Open Rooms LIVE in-place tick / host-width check failed: {open_rooms_live_ok}"
 
             sync_fixes_ok = page.evaluate(
-                """() => {
+                """async () => {
                   try {
                     const apisOk = typeof window.LiveParty.refreshRoomState === "function"
                       && typeof window.LiveParty.getLastRoomSnapAt === "function"
+                      && typeof window.LiveParty.getLastStreamSnapAt === "function"
+                      && typeof window.LiveParty.getLastRoomStreamSnapAt === "function"
+                      && typeof window.LiveParty.getLastStartError === "function"
                       && typeof window.LiveParty.ensureSubmissionsLoaded === "function"
                       && typeof LiveRoomController.canHostSkipSync === "function"
                       && typeof LiveRoomController.getPendingSyncNames === "function"
-                      && typeof LiveRoomController.retrySyncNow === "function";
+                      && typeof LiveRoomController.retrySyncNow === "function"
+                      && typeof LiveRoomController.shouldForceResumeSync === "function"
+                      && typeof LiveRoomController.formatStartErrorToast === "function";
+
+                    const now = 10000000;
+                    const p5s = LiveRoomController.shouldForceResumeSync({ reason: "visibility", hiddenMs: 5000, lastStreamAt: now - 1000, nowMs: now });
+                    const p60s = LiveRoomController.shouldForceResumeSync({ reason: "visibility", hiddenMs: 60000, lastStreamAt: now - 1000, nowMs: now });
+                    const pOnline = LiveRoomController.shouldForceResumeSync({ reason: "online", hiddenMs: 0, lastStreamAt: now - 1000, nowMs: now });
+                    const pBf = LiveRoomController.shouldForceResumeSync({ reason: "bfcache", hiddenMs: 0, lastStreamAt: now - 1000, nowMs: now });
+                    const p30m = LiveRoomController.shouldForceResumeSync({ reason: "visibility", hiddenMs: 30 * 60 * 1000, lastStreamAt: now - 1000, nowMs: now });
+                    const pFresh = LiveRoomController.shouldForceResumeSync({ reason: "focus", hiddenMs: 1000, lastStreamAt: now - 2000, nowMs: now });
+                    const pStale = LiveRoomController.shouldForceResumeSync({ reason: "focus", hiddenMs: 1000, lastStreamAt: now - 15000, nowMs: now });
+                    const resumeOk = p5s.forceReattach === true && p5s.recoverNetwork === false && p5s.forceTokenRefresh === false
+                      && p60s.forceReattach === true && p60s.recoverNetwork === true && p60s.forceTokenRefresh === false
+                      && pOnline.forceReattach === true && pOnline.recoverNetwork === true
+                      && pBf.forceReattach === true && pBf.recoverNetwork === true
+                      && p30m.forceReattach === true && p30m.recoverNetwork === true && p30m.forceTokenRefresh === true
+                      && pFresh.forceReattach === false && pFresh.recoverNetwork === false
+                      && pStale.forceReattach === true && pStale.recoverNetwork === false;
+
+                    const toastOk = LiveRoomController.formatStartErrorToast("need-players", 2).includes("2 players")
+                      && LiveRoomController.formatStartErrorToast("not-host", 2).includes("hosting")
+                      && LiveRoomController.formatStartErrorToast("room-closed", 2).includes("closed")
+                      && LiveRoomController.formatStartErrorToast("deadline-exceeded", 2).includes("timed out")
+                      && LiveRoomController.formatStartErrorToast("offline", 2).includes("offline")
+                      && LiveRoomController.formatStartErrorToast("other", 2).includes("Could not start");
+
+                    const refRes = await window.LiveParty.refreshRoomState({ forceReattach: true });
+                    const startRes = await window.LiveParty.startRound(false);
+                    const noopOk = refRes && refRes.ok === false && refRes.skipped === true && startRes === false;
 
                     // Regression: lifting a finger mid-swipe right after endRound() must NOT add a word
                     State.isLiveRound = false;
@@ -2501,8 +2593,11 @@ def run_e2e_checks(base_url: str) -> None:
                     clearTimers();
                     showScreen("lobby");
                     return {
-                      ok: apisOk && locked && foundAfter === 0 && !swipingAfter,
+                      ok: apisOk && resumeOk && toastOk && noopOk && locked && foundAfter === 0 && !swipingAfter,
                       apisOk,
+                      resumeOk,
+                      toastOk,
+                      noopOk,
                       locked,
                       foundAfter,
                       swipingAfter

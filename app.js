@@ -112,6 +112,7 @@
       ["avatarPickerModal", () => AvatarStore.closeModal()],
       ["dailyLeaderboardModal", () => { if (typeof DailyLeaderboardUI !== "undefined") DailyLeaderboardUI.closeModal(); }],
       ["partyRoomModal", () => LiveRoomController.closeModal()],
+      ["partyRulesModal", () => closePartyRulesModal()],
       ["helpModal", (el) => el.classList.add("hidden")],
       ["gameMenuModal", () => closeGameMenu(false)],
       ["settingsModal", () => closeSettingsModal()]
@@ -1973,6 +1974,77 @@
       }
     }
 
+    const compactLobbyMq = typeof window.matchMedia === "function"
+      ? window.matchMedia("(max-height: 640px), (max-width: 350px)")
+      : null;
+
+    function isCompactLobbyViewport() {
+      return !!(compactLobbyMq && compactLobbyMq.matches);
+    }
+
+    function renderPartyCompactSummary() {
+      const line1 = document.getElementById("partyCompactLine1");
+      const line2 = document.getElementById("partyCompactLine2");
+      if (!line1 || !line2) return;
+      const hydrating = typeof PartyPrefsStore !== "undefined"
+        && typeof PartyPrefsStore.isHydrating === "function"
+        && PartyPrefsStore.isHydrating();
+      if (hydrating) {
+        line1.textContent = "Loading saved rules…";
+        line2.textContent = "Checking your defaults";
+        return;
+      }
+      line1.textContent = `${State.config.gridSize}×${State.config.gridSize} · ${State.config.minLen}+ · ${State.config.timerSec}s`;
+      line2.textContent = State.config.playerCount === 1
+        ? "Solo"
+        : `${State.config.playerCount}P · ${formatBotSkillLabel(State.config.botSkill)} Bots`;
+    }
+
+    function openPartyRulesModal() {
+      if (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.isHydrating === "function" && PartyPrefsStore.isHydrating()) {
+        PartyPrefsStore.cancelHydration({ restoreActive: true });
+      }
+      syncCompactLobbyRulesLayout();
+      const modal = document.getElementById("partyRulesModal");
+      if (modal) modal.classList.remove("hidden");
+    }
+
+    function closePartyRulesModal() {
+      const modal = document.getElementById("partyRulesModal");
+      if (modal) modal.classList.add("hidden");
+      renderPartyCompactSummary();
+    }
+
+    function syncCompactLobbyRulesLayout() {
+      const isParty = State.config.mode === "party";
+      const inLiveRoom = typeof LiveRoomController !== "undefined" && LiveRoomController.isInRoom();
+      const useCompact = isCompactLobbyViewport() && isParty && !inLiveRoom;
+      const compactCard = document.getElementById("partyCompactSummary");
+      const modalBody = document.getElementById("partyRulesModalBody");
+      const middleSlot = document.getElementById("lobbyMiddleSlot");
+      const gridMinEl = document.getElementById("gridMinLenSection");
+      const ruleNodes = [gridMinEl, els.timerSection, els.partyPlayersSection].filter(Boolean);
+
+      if (useCompact && modalBody) {
+        ruleNodes.forEach((node) => {
+          if (node.parentElement !== modalBody) modalBody.appendChild(node);
+        });
+      } else if (middleSlot) {
+        const anchor = compactCard && compactCard.parentElement === middleSlot ? compactCard : null;
+        ruleNodes.forEach((node) => {
+          if (node.parentElement !== middleSlot) {
+            if (anchor) middleSlot.insertBefore(node, anchor);
+            else middleSlot.appendChild(node);
+          }
+        });
+        const modal = document.getElementById("partyRulesModal");
+        if (modal && !modal.classList.contains("hidden")) modal.classList.add("hidden");
+      }
+
+      if (compactCard) compactCard.classList.toggle("hidden", !useCompact);
+      if (useCompact) renderPartyCompactSummary();
+    }
+
     function syncLobbyModeVisibility() {
       const isParty = State.config.mode === "party";
       const isSurvival = State.config.mode === "survival";
@@ -2014,6 +2086,7 @@
         startBtn.textContent = isSurvival ? "START SURVIVAL" : "START ROUND";
         startBtn.disabled = false;
       }
+      syncCompactLobbyRulesLayout();
     }
 
     function applyLobbyConfig(cfg = {}) {
@@ -2060,6 +2133,7 @@
     }
 
     function persistSoloPartyPrefs() {
+      renderPartyCompactSummary();
       if (typeof PartyPrefsStore === "undefined" || typeof PartyPrefsStore.save !== "function") return;
       if (typeof LiveRoomController !== "undefined" && LiveRoomController.isInRoom()) return;
       if (State.config.mode !== "party") return;
@@ -2233,6 +2307,24 @@
         }
       };
     })();
+
+    const btnOpenPartyRulesEl = document.getElementById("btnOpenPartyRules");
+    if (btnOpenPartyRulesEl) btnOpenPartyRulesEl.addEventListener("click", openPartyRulesModal);
+    const btnClosePartyRulesEl = document.getElementById("btnClosePartyRules");
+    if (btnClosePartyRulesEl) btnClosePartyRulesEl.addEventListener("click", closePartyRulesModal);
+    const btnDonePartyRulesEl = document.getElementById("btnDonePartyRules");
+    if (btnDonePartyRulesEl) btnDonePartyRulesEl.addEventListener("click", closePartyRulesModal);
+    const partyRulesModalEl = document.getElementById("partyRulesModal");
+    if (partyRulesModalEl) {
+      partyRulesModalEl.addEventListener("click", (e) => {
+        if (e.target === partyRulesModalEl) closePartyRulesModal();
+      });
+    }
+    if (compactLobbyMq) {
+      const onCompactMqChange = () => syncCompactLobbyRulesLayout();
+      if (typeof compactLobbyMq.addEventListener === "function") compactLobbyMq.addEventListener("change", onCompactMqChange);
+      else if (typeof compactLobbyMq.addListener === "function") compactLobbyMq.addListener(onCompactMqChange);
+    }
 
     document.getElementById("btnOpenHelp").addEventListener("click", () => {
       initSuggestionBox.onOpen();
@@ -2762,10 +2854,20 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v99";
+    const APP_VERSION = "v100";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v100",
+        date: "Dec 26, 2026",
+        title: "Small-Screen Compact Layout & Live Room Reliability",
+        items: [
+          "Added a compact Party Rules summary card with an Edit sheet and responsive board sizing so smaller phones never clip or crowd buttons",
+          "Upgraded Live Play room starts and status transitions to verify fresh server state with timeouts and automatic retry recovery",
+          "Added stream-freshness tracking, auto-detect long polling, and automatic connection/token healing after app switching or stale rooms"
+        ]
+      },
       {
         version: "v99",
         date: "Dec 26, 2026",

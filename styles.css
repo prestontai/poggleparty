@@ -84,25 +84,31 @@
       width: 100%;
       overflow: hidden;
     }
+    .board-stage {
+      container-type: size;
+      overflow: visible;
+    }
     #boardWrap {
-      width: min(100%, 520px, calc(100dvh - 228px));
+      width: min(100cqi, calc(100cqb - 8px), 520px);
+      max-width: 100%;
+      max-height: 100%;
       contain: layout style;
     }
     @media (max-height: 700px) {
       #boardWrap {
-        width: min(100%, 440px, calc(100dvh - 208px));
+        width: min(100cqi, calc(100cqb - 8px), 440px);
       }
     }
     #boardGrid {
       container-type: inline-size;
       touch-action: none;
     }
-    #boardGrid[data-grid="4"] .poggle-tile { font-size: clamp(3.1rem, 22.5cqw, 5.8rem); }
-    #boardGrid[data-grid="4"] .poggle-tile[data-qu="1"] { font-size: clamp(2.05rem, 14.8cqw, 3.9rem); letter-spacing: -0.04em; }
-    #boardGrid[data-grid="5"] .poggle-tile { font-size: clamp(2.3rem, 17.8cqw, 4.6rem); }
-    #boardGrid[data-grid="5"] .poggle-tile[data-qu="1"] { font-size: clamp(1.55rem, 11.8cqw, 3.1rem); letter-spacing: -0.04em; }
-    #boardGrid[data-grid="6"] .poggle-tile { font-size: clamp(1.8rem, 14.4cqw, 3.7rem); }
-    #boardGrid[data-grid="6"] .poggle-tile[data-qu="1"] { font-size: clamp(1.2rem, 9.5cqw, 2.5rem); letter-spacing: -0.04em; }
+    #boardGrid[data-grid="4"] .poggle-tile { font-size: clamp(1.6rem, 21cqw, 5.8rem); }
+    #boardGrid[data-grid="4"] .poggle-tile[data-qu="1"] { font-size: clamp(1.1rem, 14cqw, 3.9rem); letter-spacing: -0.04em; }
+    #boardGrid[data-grid="5"] .poggle-tile { font-size: clamp(1.25rem, 16.5cqw, 4.6rem); }
+    #boardGrid[data-grid="5"] .poggle-tile[data-qu="1"] { font-size: clamp(0.9rem, 11cqw, 3.1rem); letter-spacing: -0.04em; }
+    #boardGrid[data-grid="6"] .poggle-tile { font-size: clamp(1.0rem, 13.5cqw, 3.7rem); }
+    #boardGrid[data-grid="6"] .poggle-tile[data-qu="1"] { font-size: clamp(0.75rem, 9cqw, 2.5rem); letter-spacing: -0.04em; }
 
     h1, h2, .font-display {
       font-family: 'Fredoka', 'Nunito', sans-serif;
@@ -1004,8 +1010,8 @@
     }
     .daily-notify-dot {
       position: absolute;
-      top: 6px;
-      right: 6px;
+      top: -3px;
+      right: -2px;
       width: 10px;
       height: 10px;
       border-radius: 9999px;
@@ -1014,6 +1020,7 @@
       box-shadow: 0 0 8px rgba(255, 230, 0, 0.85);
       pointer-events: none;
       animation: dailyDotPulse 2.2s ease-in-out infinite;
+      z-index: 2;
     }
     @media (prefers-reduced-motion: reduce) {
       .daily-notify-dot { animation: none; }
@@ -1074,7 +1081,9 @@
     #lobbyMiddleSlot.party-prefs-hydrating #minLenGroup .seg-btn,
     #lobbyMiddleSlot.party-prefs-hydrating #timerGroup .seg-btn,
     #lobbyMiddleSlot.party-prefs-hydrating #playerCountGroup .seg-btn,
-    #lobbyMiddleSlot.party-prefs-hydrating #botSkillGroup .seg-btn {
+    #lobbyMiddleSlot.party-prefs-hydrating #botSkillGroup .seg-btn,
+    #lobbyMiddleSlot.party-prefs-hydrating .party-compact-line1,
+    #lobbyMiddleSlot.party-prefs-hydrating .party-compact-line2 {
       animation: partyPrefsPulse 0.85s ease-in-out infinite;
     }
     @media (prefers-reduced-motion: reduce) {
@@ -1082,10 +1091,56 @@
       #lobbyMiddleSlot.party-prefs-hydrating #minLenGroup .seg-btn,
       #lobbyMiddleSlot.party-prefs-hydrating #timerGroup .seg-btn,
       #lobbyMiddleSlot.party-prefs-hydrating #playerCountGroup .seg-btn,
-      #lobbyMiddleSlot.party-prefs-hydrating #botSkillGroup .seg-btn {
+      #lobbyMiddleSlot.party-prefs-hydrating #botSkillGroup .seg-btn,
+      #lobbyMiddleSlot.party-prefs-hydrating .party-compact-line1,
+      #lobbyMiddleSlot.party-prefs-hydrating .party-compact-line2 {
         animation: none;
         opacity: 0.82;
       }
+    }
+    .party-compact-summary:not(.hidden) {
+      display: block;
+      flex: 0 0 auto;
+      border: 2px solid rgba(255, 255, 255, 0.22);
+      background: rgba(0, 0, 0, 0.28);
+      padding: 12px 14px;
+    }
+    .party-compact-line1 {
+      font-size: clamp(1rem, 4.6vw, 1.2rem);
+    }
+    .party-compact-edit-btn {
+      min-height: 44px;
+      border: 2px solid rgba(255, 230, 0, 0.72);
+      background: rgba(255, 230, 0, 0.16);
+      color: #ffe600;
+    }
+    .party-rules-modal-body #gridMinLenSection,
+    .party-rules-modal-body #timerSection,
+    .party-rules-modal-body #partyPlayersSection {
+      display: grid;
+      border-radius: 1rem;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: rgba(0, 0, 0, 0.22);
+      padding: 8px 10px;
+      gap: 8px;
+    }
+    .party-rules-modal-body #timerSection {
+      display: block;
+    }
+    .party-rules-modal-body #partyPlayersSection {
+      grid-template-columns: 1fr;
+    }
+    .party-rules-modal-body .seg-btn {
+      min-height: 38px;
+      padding: 6px 2px;
+      font-size: 0.78rem;
+    }
+    .party-rules-modal-body label {
+      margin-bottom: 4px;
+      font-size: 10px;
+    }
+    body.theme-christmas .party-compact-summary {
+      background: rgba(8, 36, 20, 0.45);
     }
     .party-live-btn:not(.hidden) {
       display: flex;
@@ -1472,7 +1527,8 @@
       #lobbyMiddleSlot.mode-party > #timerSection:not(.hidden),
       #lobbyMiddleSlot.mode-party > #partyPlayersSection:not(.hidden) {
         padding: 6px 10px;
-        max-height: 74px;
+        flex: 0 0 auto;
+        max-height: none;
       }
       .party-live-btn:not(.hidden) {
         flex: 0 0 auto;
@@ -1487,6 +1543,192 @@
       }
       #resultsPromoCard {
         margin-top: 6px;
+      }
+    }
+
+    /* Compact / Zoomed Phones (Option B: zero-overlap scrollable middle & results tabs) */
+    @media (max-height: 640px), (max-width: 350px) {
+      #screenLobby .lobby-main-card {
+        padding: 10px 11px !important;
+      }
+      #lobbyMiddleSlot {
+        justify-content: flex-start !important;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        gap: 8px;
+        padding-right: 1px;
+      }
+      #lobbyMiddleSlot.mode-party {
+        justify-content: center !important;
+      }
+      #lobbyMiddleSlot.mode-party .party-compact-summary:not(.hidden) {
+        padding: 13px 13px;
+      }
+      #lobbyMiddleSlot.mode-party .party-live-btn:not(.hidden) {
+        padding: 12px 13px;
+      }
+      #lobbyMiddleSlot.mode-party .party-live-sub {
+        display: block;
+        font-size: 11px;
+      }
+      #dailySummaryPanel:not(.hidden),
+      #survivalSummaryPanel:not(.hidden) {
+        flex: 0 0 auto;
+        gap: 8px;
+        padding: 10px;
+      }
+      #dailyUnplayedView:not(.hidden),
+      #dailyCompletedView:not(.hidden) {
+        flex: 0 0 auto;
+        gap: 8px;
+      }
+      #dailySummaryPanel > div:first-child,
+      #survivalSummaryPanel > div:first-child {
+        flex-wrap: wrap;
+        row-gap: 4px;
+      }
+      #dailyPanelStreak {
+        font-size: 10px;
+        padding: 2px 7px;
+      }
+      .daily-rules-grid,
+      .survival-rules-grid {
+        flex: 0 0 auto;
+        max-height: none;
+      }
+      .daily-rule-tile {
+        min-height: 58px;
+        padding: 7px 4px;
+      }
+      .daily-rule-val {
+        font-size: 1.35rem;
+      }
+      .daily-rule-note {
+        flex: 0 0 auto;
+        max-height: none;
+        padding: 8px 10px;
+      }
+      .daily-week-cell {
+        min-height: 52px;
+        padding: 4px 1px;
+      }
+      .daily-week-tap-hint {
+        display: none;
+      }
+      .daily-ranking-btn {
+        flex: 0 0 auto;
+        padding: 9px 11px;
+      }
+      .survival-rule-tile {
+        min-height: 48px;
+        padding: 5px 2px;
+      }
+      .survival-rule-val {
+        font-size: 0.8rem;
+      }
+      #lobbyMiddleSlot.mode-live-room > #liveRoomPanel:not(.hidden) {
+        flex: 0 0 auto;
+        max-height: 220px;
+      }
+      #lobbyMiddleSlot.mode-live-room #liveRoomRoster {
+        flex: 0 0 auto;
+        max-height: 92px;
+      }
+      #screenLobby .lobby-dock-grid {
+        gap: 6px;
+      }
+      #screenLobby .lobby-dock-btn {
+        padding: 6px 4px !important;
+      }
+      #screenLobby .lobby-dock-title {
+        font-size: 10px !important;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+      }
+      #screenLobby .lobby-dock-sub {
+        font-size: 9.5px !important;
+        line-height: 1.15;
+      }
+      #liveWordBar {
+        display: none;
+      }
+      #gameActionBar button {
+        padding-top: 7px;
+        padding-bottom: 7px;
+        font-size: 0.78rem;
+      }
+      #resultsTabSummary,
+      #resultsTabAlmost,
+      #resultsTabMissed {
+        min-height: 34px;
+        padding-top: 4px;
+        padding-bottom: 4px;
+        font-size: 10.5px;
+      }
+      #resultsSlideSummary .bp-card,
+      #resultsSlideAlmost .bp-card,
+      #resultsSlideMissed .bp-card {
+        padding: 10px 12px !important;
+      }
+      #resultsSlideSummary .text-purple-200\/75 {
+        display: none;
+      }
+      #resultsSlideAlmost .bp-card,
+      #resultsSlideMissed .bp-card {
+        overflow-y: auto !important;
+        overscroll-behavior: contain;
+      }
+      #panelAlmostWords,
+      #panelMissedWords {
+        flex: 0 0 auto !important;
+        overflow: visible !important;
+        gap: 8px;
+      }
+      #almostWordsList,
+      #missedWordsList {
+        flex: 0 0 auto !important;
+        overflow: visible !important;
+      }
+      #miniBoardGrid,
+      #almostMiniBoardGrid {
+        max-width: 132px !important;
+        padding: 6px !important;
+      }
+      #scoreboardActionBar button {
+        padding-top: 8px;
+        padding-bottom: 8px;
+        font-size: 0.78rem;
+      }
+    }
+    @media (max-width: 360px) {
+      #partyPlayersSection {
+        grid-template-columns: 1fr;
+      }
+      #lobbyMiddleSlot.mode-party .party-live-sub {
+        font-size: 10px;
+      }
+      .survival-rule-tile .daily-rule-lbl {
+        font-size: 9px;
+        letter-spacing: 0;
+        line-height: 1.15;
+      }
+      #partyRulesModal > .bp-card {
+        padding: 12px;
+        gap: 8px;
+      }
+      #partyRulesModalBody {
+        gap: 8px;
+      }
+      #partyRulesModalBody > * + * {
+        margin-top: 8px;
+      }
+      #screenLobby .lobby-dock-btn {
+        padding-left: 4px !important;
+        padding-right: 4px !important;
+      }
+      #screenLobby .lobby-dock-title {
+        font-size: 10px !important;
+        letter-spacing: -0.02em;
       }
     }
     .daily-my-words-drawer {
