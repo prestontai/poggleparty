@@ -1057,8 +1057,7 @@
     #lobbyMiddleSlot.mode-party > #gridMinLenSection:not(.hidden),
     #lobbyMiddleSlot.mode-party > #timerSection:not(.hidden),
     #lobbyMiddleSlot.mode-party > #partyPlayersSection:not(.hidden) {
-      flex: 1 1 0%;
-      min-height: 0;
+      flex: 1 0 auto;
       max-height: var(--party-card-max-h);
       border-radius: 1rem;
       border: 1.5px solid rgba(255, 255, 255, 0.14);
@@ -1068,6 +1067,10 @@
     #lobbyMiddleSlot.mode-party > #gridMinLenSection:not(.hidden),
     #lobbyMiddleSlot.mode-party > #partyPlayersSection:not(.hidden) {
       align-content: center;
+    }
+    #lobbyMiddleSlot.mode-party > #partyPlayersSection:not(.hidden) {
+      grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+      gap: 6px;
     }
     #lobbyMiddleSlot.mode-party > #timerSection:not(.hidden) {
       display: flex;
@@ -1082,6 +1085,16 @@
       padding-top: var(--seg-py);
       padding-bottom: var(--seg-py);
       font-size: var(--seg-fs);
+    }
+    #lobbyMiddleSlot.mode-party #playerCountGroup .seg-btn,
+    #lobbyMiddleSlot.mode-party #botSkillGroup .seg-btn {
+      padding-left: 2px;
+      padding-right: 2px;
+      white-space: nowrap;
+      font-size: clamp(0.72rem, 1.45dvh, 0.88rem);
+    }
+    #lobbyMiddleSlot.mode-party #playerCountGroup [data-players="1"] {
+      font-size: clamp(0.68rem, 1.35dvh, 0.84rem);
     }
     @keyframes partyPrefsPulse {
       0%, 100% { opacity: 0.96; }
@@ -1156,8 +1169,7 @@
       display: flex;
       flex-direction: column;
       justify-content: center;
-      flex: 0.78 1 0%;
-      min-height: 0;
+      flex: 0.78 0 auto;
       max-height: var(--party-live-max-h);
       border: 2px solid rgba(50, 245, 140, 0.45);
       background: rgba(0, 0, 0, 0.26);
@@ -1176,25 +1188,54 @@
       border: 1px solid rgba(50, 245, 140, 0.5);
       color: #32f58c;
     }
+    #lobbyMiddleSlot.mode-live-room {
+      justify-content: flex-start;
+      gap: clamp(6px, 1.1dvh, 11px);
+    }
     #lobbyMiddleSlot.mode-live-room > #gridMinLenSection:not(.hidden),
     #lobbyMiddleSlot.mode-live-room > #timerSection:not(.hidden) {
+      flex: 0 0 auto;
       border-radius: 1rem;
       border: 1.5px solid rgba(255, 255, 255, 0.14);
       background: rgba(0, 0, 0, 0.2);
-      padding: 8px 10px;
+      padding: clamp(6px, 1.05dvh, 10px) var(--section-px);
+    }
+    #lobbyMiddleSlot.mode-live-room label {
+      margin-bottom: clamp(3px, 0.55dvh, 6px);
+      font-size: clamp(0.64rem, 1.15dvh, 0.72rem);
+    }
+    #lobbyMiddleSlot.mode-live-room #gridGroup .seg-btn,
+    #lobbyMiddleSlot.mode-live-room #minLenGroup .seg-btn,
+    #lobbyMiddleSlot.mode-live-room #timerGroup .seg-btn {
+      padding-top: clamp(6px, 1.1dvh, 10px);
+      padding-bottom: clamp(6px, 1.1dvh, 10px);
+      font-size: var(--seg-fs);
     }
     #lobbyMiddleSlot.mode-live-room > #liveRoomPanel:not(.hidden) {
       display: flex;
       flex-direction: column;
-      flex: 1 1 0%;
-      min-height: 0;
-      max-height: 230px;
+      flex: 1 0 auto;
+      min-height: 146px;
+      max-height: 280px;
+      gap: 6px;
+      padding: clamp(7px, 1.2dvh, 10px) var(--section-px);
+    }
+    #lobbyMiddleSlot.mode-live-room > #liveRoomPanel > :not([hidden]) ~ :not([hidden]) {
+      margin-top: 0;
     }
     #lobbyMiddleSlot.mode-live-room #liveRoomRoster {
-      flex: 1 1 0%;
-      min-height: 0;
+      flex: 1 1 auto;
+      min-height: 36px;
       overflow-y: auto;
       align-content: flex-start;
+    }
+    #lobbyMiddleSlot.mode-live-room #liveRoomBotControls {
+      flex-shrink: 0;
+      grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    }
+    #lobbyMiddleSlot.mode-live-room #liveRoomBotControls .seg-btn {
+      padding-left: 2px;
+      padding-right: 2px;
     }
     #dailySummaryPanel:not(.hidden) {
       display: flex;
@@ -1563,9 +1604,9 @@
       #lobbyMiddleSlot.mode-party > #gridMinLenSection:not(.hidden),
       #lobbyMiddleSlot.mode-party > #timerSection:not(.hidden),
       #lobbyMiddleSlot.mode-party > #partyPlayersSection:not(.hidden) {
-        flex: 1 1 0%;
+        flex: 1 0 auto;
         max-height: none;
-        padding: 7px 11px;
+        padding: 6px 10px;
       }
       #lobbyMiddleSlot.mode-party .seg-btn {
         padding-top: 9px;
@@ -1573,9 +1614,9 @@
         font-size: 0.82rem;
       }
       .party-live-btn:not(.hidden) {
-        flex: 0.85 1 0%;
+        flex: 0.85 0 auto;
         max-height: 76px;
-        padding: 8px 12px;
+        padding: 8px 11px;
       }
       .daily-rule-hint {
         display: none !important;
@@ -1624,9 +1665,34 @@
         font-size: 10.5px;
         line-height: 1.25;
       }
+      #lobbyMiddleSlot.mode-live-room {
+        gap: 6px;
+      }
       #lobbyMiddleSlot.mode-live-room > #gridMinLenSection:not(.hidden),
       #lobbyMiddleSlot.mode-live-room > #timerSection:not(.hidden) {
-        padding: 6px 8px;
+        padding: 6px 9px;
+      }
+      #lobbyMiddleSlot.mode-live-room #gridGroup .seg-btn,
+      #lobbyMiddleSlot.mode-live-room #minLenGroup .seg-btn,
+      #lobbyMiddleSlot.mode-live-room #timerGroup .seg-btn {
+        padding-top: 6px;
+        padding-bottom: 6px;
+        font-size: 0.8rem;
+      }
+      #lobbyMiddleSlot.mode-live-room > #liveRoomPanel:not(.hidden) {
+        padding: 7px 9px;
+        gap: 5px;
+        min-height: 138px;
+      }
+      #lobbyMiddleSlot.mode-live-room #liveRoomRoster {
+        min-height: 34px;
+      }
+      #lobbyMiddleSlot.mode-live-room #liveRoomBotControls {
+        padding-top: 4px;
+      }
+      #lobbyMiddleSlot.mode-live-room #liveRoomBotControls .seg-btn {
+        padding-top: 5px;
+        padding-bottom: 5px;
       }
     }
 
@@ -1962,9 +2028,6 @@
 
     /* C3) Tier 3 — Narrow width polish */
     @media (max-width: 360px) {
-      #partyPlayersSection {
-        grid-template-columns: 1fr;
-      }
       #lobbyMiddleSlot.mode-party .party-live-sub {
         font-size: 10px;
       }

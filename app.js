@@ -2854,10 +2854,19 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v101";
+    const APP_VERSION = "v102";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v102",
+        date: "Dec 26, 2026",
+        title: "360px Phone & Live Room Roster Fix",
+        items: [
+          "Fixed overlapping Party rule cards on 360px Android screens by keeping Players & Bot Skill side-by-side and preventing cards from shrinking below their content",
+          "Tightened Live Room Grid/Timer controls and removed extra flex margins so player roster chips stay fully visible without clipping"
+        ]
+      },
       {
         version: "v101",
         date: "Dec 26, 2026",

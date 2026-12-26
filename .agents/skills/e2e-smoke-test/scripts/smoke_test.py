@@ -493,7 +493,7 @@ def run_e2e_checks(base_url: str) -> None:
             assert page.evaluate("() => document.getElementById('lobbyMiddleSlot').classList.contains('mode-party')"), "Expected mode-party restored in Party"
             assert_hidden(page, "#survivalDiffSection")
             assert (page.locator("#btnStartGame").text_content() or "").strip() == "START ROUND", "Expected START ROUND CTA in Party"
-            for vw, vh in ((430, 932), (430, 750), (390, 844), (390, 685), (375, 667)):
+            for vw, vh in ((430, 932), (430, 750), (390, 844), (390, 685), (375, 667), (360, 680), (360, 660)):
                 page.set_viewport_size({"width": vw, "height": vh})
                 page.wait_for_timeout(100)
                 assert_in_viewport(page, "#btnStartGame", f"party lobby {vw}x{vh}")
@@ -502,13 +502,31 @@ def run_e2e_checks(base_url: str) -> None:
                     """() => {
                       const slot = document.getElementById('lobbyMiddleSlot');
                       const seg = document.querySelector('#lobbyMiddleSlot .seg-btn:not(.hidden)');
+                      const g = document.getElementById('gridMinLenSection');
+                      const t = document.getElementById('timerSection');
+                      const pl = document.getElementById('partyPlayersSection');
+                      const lv = document.getElementById('btnLobbyLivePlay');
+                      const cards = [g, t, pl, lv].map(el => ({ id: el.id, r: el.getBoundingClientRect() }));
+                      const overlaps = [];
+                      for (let i = 0; i < cards.length - 1; i++) {
+                        const diff = Math.round(cards[i].r.bottom - cards[i + 1].r.top);
+                        if (diff > 1) overlaps.push([cards[i].id, cards[i + 1].id, diff]);
+                      }
+                      const btns = Array.from(document.querySelectorAll('#playerCountGroup .seg-btn, #botSkillGroup .seg-btn')).filter(el => el.offsetParent !== null);
+                      const clipped = btns.filter(el => el.scrollWidth > el.clientWidth + 1 || el.getBoundingClientRect().height > 54).map(el => el.textContent.trim());
                       return {
                         ovY: slot ? Math.round(slot.scrollHeight - slot.clientHeight) : 0,
                         segH: seg ? Math.round(seg.getBoundingClientRect().height) : 0,
+                        plOvY: pl ? Math.round(pl.scrollHeight - pl.clientHeight) : 0,
+                        overlaps,
+                        clipped,
                       };
                     }"""
                 )
                 assert slot_metrics["ovY"] <= 2, f"Expected no #lobbyMiddleSlot clipping on party lobby {vw}x{vh}, got {slot_metrics}"
+                assert slot_metrics["plOvY"] <= 2, f"Expected no #partyPlayersSection overflow on party lobby {vw}x{vh}, got {slot_metrics}"
+                assert not slot_metrics["overlaps"], f"Expected zero Party card overlap on {vw}x{vh}, got {slot_metrics}"
+                assert not slot_metrics["clipped"], f"Expected no clipped/wrapped Party buttons on {vw}x{vh}, got {slot_metrics}"
                 if (vw, vh) in ((430, 932), (430, 750), (390, 844), (390, 685)):
                     assert slot_metrics["segH"] >= 40, f"Expected Party .seg-btn height >= 40px on {vw}x{vh}, got {slot_metrics}"
             # Compact phone Option B check (320x520): summary card + single-source rules modal + clean restore
@@ -2675,6 +2693,52 @@ def run_e2e_checks(base_url: str) -> None:
                 }"""
             )
             assert live_mode_ok, "Expected mode-live-room active, mode-party removed, and #btnLobbyLivePlay hidden inside Live Play room"
+            for vw, vh in ((360, 680), (390, 685)):
+                page.set_viewport_size({"width": vw, "height": vh})
+                page.wait_for_timeout(120)
+                live_metrics = page.evaluate(
+                    """() => {
+                      const origInRoom = LiveRoomController.isInRoom;
+                      const origRender = LiveRoomController.renderUI;
+                      const slot = document.getElementById('lobbyMiddleSlot');
+                      const banner = document.getElementById('partyRoomBanner');
+                      const panel = document.getElementById('liveRoomPanel');
+                      const roster = document.getElementById('liveRoomRoster');
+                      const prevBannerHidden = banner.classList.contains('hidden');
+                      const prevPanelHidden = panel.classList.contains('hidden');
+                      const prevRosterHtml = roster.innerHTML;
+                      try {
+                        LiveRoomController.isInRoom = () => true;
+                        LiveRoomController.renderUI = () => {};
+                        applyLobbyConfig({ mode: 'party' });
+                        banner.classList.remove('hidden');
+                        panel.classList.remove('hidden');
+                        roster.innerHTML = '<span class="inline-flex items-center gap-1 rounded-full border hud-roster-pill is-you px-2 py-0.5 text-[11px] font-bold text-white"><span class="inline-flex h-4 w-4 items-center justify-center overflow-hidden rounded-full">🐸</span><span>bobo</span><span class="text-[#ffe600]">👑</span></span>';
+                        const rr = roster.getBoundingClientRect();
+                        const pill = roster.firstElementChild.getBoundingClientRect();
+                        const cta = document.getElementById('btnStartGame').getBoundingClientRect();
+                        return {
+                          rosterH: Math.round(roster.clientHeight),
+                          pillClip: Math.round(pill.bottom - rr.bottom),
+                          slotOvY: Math.round(slot.scrollHeight - slot.clientHeight),
+                          ctaInView: cta.bottom <= window.innerHeight + 1,
+                        };
+                      } finally {
+                        roster.innerHTML = prevRosterHtml;
+                        banner.classList.toggle('hidden', prevBannerHidden);
+                        panel.classList.toggle('hidden', prevPanelHidden);
+                        LiveRoomController.isInRoom = origInRoom;
+                        LiveRoomController.renderUI = origRender;
+                        applyLobbyConfig({ mode: 'party' });
+                      }
+                    }"""
+                )
+                assert live_metrics["rosterH"] >= 32, f"Expected #liveRoomRoster height >= 32px at {vw}x{vh}, got {live_metrics}"
+                assert live_metrics["pillClip"] <= 2, f"Expected Live Room roster pill unclipped at {vw}x{vh}, got {live_metrics}"
+                assert live_metrics["slotOvY"] <= 2, f"Expected no #lobbyMiddleSlot overflow in Live Room at {vw}x{vh}, got {live_metrics}"
+                assert live_metrics["ctaInView"], f"Expected #btnStartGame in viewport in Live Room at {vw}x{vh}, got {live_metrics}"
+            page.set_viewport_size({"width": 390, "height": 844})
+            page.wait_for_timeout(80)
             print("PASS [11/11]: Live Play Multiplayer (no sign-in UI, name prompt gate, win stars, QR 0°/90° decode, 0–3 bots, ?room= deep link, mid-round join & LIVE tick)")
         finally:
             browser.close()
