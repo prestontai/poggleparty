@@ -1066,6 +1066,27 @@
       padding-bottom: clamp(10px, 1.6dvh, 15px);
       font-size: clamp(0.8rem, 1.65dvh, 0.94rem);
     }
+    @keyframes partyPrefsPulse {
+      0%, 100% { opacity: 0.96; }
+      50% { opacity: 0.72; }
+    }
+    #lobbyMiddleSlot.party-prefs-hydrating #gridGroup .seg-btn,
+    #lobbyMiddleSlot.party-prefs-hydrating #minLenGroup .seg-btn,
+    #lobbyMiddleSlot.party-prefs-hydrating #timerGroup .seg-btn,
+    #lobbyMiddleSlot.party-prefs-hydrating #playerCountGroup .seg-btn,
+    #lobbyMiddleSlot.party-prefs-hydrating #botSkillGroup .seg-btn {
+      animation: partyPrefsPulse 0.85s ease-in-out infinite;
+    }
+    @media (prefers-reduced-motion: reduce) {
+      #lobbyMiddleSlot.party-prefs-hydrating #gridGroup .seg-btn,
+      #lobbyMiddleSlot.party-prefs-hydrating #minLenGroup .seg-btn,
+      #lobbyMiddleSlot.party-prefs-hydrating #timerGroup .seg-btn,
+      #lobbyMiddleSlot.party-prefs-hydrating #playerCountGroup .seg-btn,
+      #lobbyMiddleSlot.party-prefs-hydrating #botSkillGroup .seg-btn {
+        animation: none;
+        opacity: 0.82;
+      }
+    }
     .party-live-btn:not(.hidden) {
       display: flex;
       flex-direction: column;

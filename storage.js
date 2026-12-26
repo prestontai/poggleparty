@@ -2147,3 +2147,321 @@ const CloudBackup = (() => {
   };
 })();
 window.CloudBackup = CloudBackup;
+
+// =========================================================================
+// SINGLE-PLAYER PARTY SETTINGS STORE (LOCAL CACHE + FIRESTORE, ZERO-JUMP)
+// =========================================================================
+const PartyPrefsStore = (() => {
+  const STORAGE_KEY = "poggle_party_prefs_v1";
+  const SYNCED_KEY = "poggle_party_prefs_synced_v1";
+  const DEFAULTS = Object.freeze({
+    gridSize: 4,
+    minLen: 3,
+    timerSec: 90,
+    playerCount: 3,
+    botSkill: "sharp"
+  });
+  const PARTY_GROUP_IDS = ["gridGroup", "minLenGroup", "timerGroup", "playerCountGroup", "botSkillGroup"];
+  const HYDRATE_TIMEOUT_MS = 800;
+
+  let syncInFlight = null;
+  let debounceTimer = null;
+  let wiredLifecycle = false;
+  let hydrating = false;
+  let hydrationSettled = false;
+  let hydrationTimer = null;
+  let livePartyListener = null;
+  let hydrationSeq = 0;
+  let activeOnApply = null;
+
+  function sanitize(raw = {}) {
+    const src = raw && typeof raw === "object" ? raw : {};
+    const g = Number(src.gridSize);
+    const ml = Number(src.minLen);
+    const ts = Number(src.timerSec);
+    const pc = Number(src.playerCount);
+    const bs = typeof src.botSkill === "string" ? src.botSkill : "";
+    return {
+      gridSize: PP_CONST.VALID_GRID_SIZES.includes(g) ? g : DEFAULTS.gridSize,
+      minLen: PP_CONST.VALID_MIN_LENS.includes(ml) ? ml : DEFAULTS.minLen,
+      timerSec: PP_CONST.VALID_TIMER_SECS.includes(ts) ? ts : DEFAULTS.timerSec,
+      playerCount: [1, 2, 3, 4].includes(pc) ? pc : DEFAULTS.playerCount,
+      botSkill: PP_CONST.VALID_BOT_SKILLS.includes(bs) ? bs : DEFAULTS.botSkill
+    };
+  }
+
+  function canonicalKey(prefs) {
+    const p = sanitize(prefs);
+    return `${p.gridSize}|${p.minLen}|${p.timerSec}|${p.playerCount}|${p.botSkill}`;
+  }
+
+  function loadLocal() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return null;
+      const parsed = JSON.parse(raw);
+      return parsed && typeof parsed === "object" ? sanitize(parsed) : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  function writeLocal(prefs) {
+    const clean = sanitize(prefs);
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(clean)); } catch (_) {}
+    return clean;
+  }
+
+  function readSyncedKey() {
+    try { return localStorage.getItem(SYNCED_KEY) || ""; } catch (_) { return ""; }
+  }
+
+  function writeSyncedKey(key) {
+    try {
+      if (key) localStorage.setItem(SYNCED_KEY, key);
+      else localStorage.removeItem(SYNCED_KEY);
+    } catch (_) {}
+  }
+
+  function getEffective() {
+    return loadLocal() || { ...DEFAULTS };
+  }
+
+  function isDirty() {
+    const local = loadLocal();
+    return local !== null && canonicalKey(local) !== readSyncedKey();
+  }
+
+  function isGameplayActive() {
+    return typeof State !== "undefined" && (State.screen === "game" || !!State.inCountdown);
+  }
+
+  function isOnline() {
+    return typeof navigator === "undefined" || navigator.onLine !== false;
+  }
+
+  function hasRoomUrlParam() {
+    try {
+      return new URLSearchParams(window.location.search).has("room");
+    } catch (_) {
+      return false;
+    }
+  }
+
+  function isInLiveRoom() {
+    return typeof LiveRoomController !== "undefined"
+      && typeof LiveRoomController.isInRoom === "function"
+      && LiveRoomController.isInRoom();
+  }
+
+  function cancelScheduledSync() {
+    if (debounceTimer) {
+      clearTimeout(debounceTimer);
+      debounceTimer = null;
+    }
+  }
+
+  function scheduleSync(delayMs = 700) {
+    cancelScheduledSync();
+    if (isGameplayActive() || !isOnline()) return;
+    debounceTimer = setTimeout(() => {
+      debounceTimer = null;
+      if (isGameplayActive() || !isOnline()) return;
+      syncNow().catch(() => {});
+    }, Math.max(0, Number(delayMs) || 0));
+  }
+
+  async function runSync() {
+    if (isGameplayActive() || !isOnline()) return { ok: false, skipped: true };
+    if (!window.LiveParty || typeof window.LiveParty.savePartyPrefs !== "function") {
+      return { ok: false, skipped: true };
+    }
+    const local = loadLocal();
+    if (!local) return { ok: true, wrote: false };
+    const key = canonicalKey(local);
+    if (key === readSyncedKey()) return { ok: true, wrote: false };
+    if (isGameplayActive()) return { ok: false, skipped: true };
+
+    const res = await window.LiveParty.savePartyPrefs(local);
+    if (res && res.ok) {
+      const latest = loadLocal();
+      const latestKey = latest ? canonicalKey(latest) : "";
+      if (latestKey === key) {
+        writeSyncedKey(key);
+      } else if (latest) {
+        writeSyncedKey(key);
+        scheduleSync(400);
+      }
+      return { ok: true, wrote: true };
+    }
+    return { ok: false };
+  }
+
+  function syncNow() {
+    if (syncInFlight) return syncInFlight;
+    syncInFlight = runSync()
+      .catch(() => ({ ok: false }))
+      .finally(() => { syncInFlight = null; });
+    return syncInFlight;
+  }
+
+  function setHydratingVisual(active) {
+    const middleSlot = document.getElementById("lobbyMiddleSlot");
+    if (middleSlot) middleSlot.classList.toggle("party-prefs-hydrating", !!active);
+    if (active) {
+      PARTY_GROUP_IDS.forEach((groupId) => {
+        const group = document.getElementById(groupId);
+        if (!group) return;
+        group.querySelectorAll(".seg-btn").forEach((btn) => btn.classList.remove("active"));
+      });
+    }
+  }
+
+  function clearHydrationHandles() {
+    if (hydrationTimer) {
+      clearTimeout(hydrationTimer);
+      hydrationTimer = null;
+    }
+    if (livePartyListener) {
+      try { window.removeEventListener("poggle:liveparty-ready", livePartyListener); } catch (_) {}
+      livePartyListener = null;
+    }
+  }
+
+  function finishHydration({ applyPrefs = null, restoreActive = true } = {}) {
+    clearHydrationHandles();
+    hydrating = false;
+    hydrationSettled = true;
+    hydrationSeq++;
+    setHydratingVisual(false);
+    const cb = activeOnApply;
+    if (applyPrefs) {
+      const clean = writeLocal(applyPrefs);
+      writeSyncedKey(canonicalKey(clean));
+      if (typeof cb === "function") cb(clean);
+    } else if (restoreActive && typeof cb === "function") {
+      cb({});
+    }
+  }
+
+  function cancelHydration({ restoreActive = true } = {}) {
+    if (hydrationSettled && !hydrating) return;
+    finishHydration({ applyPrefs: null, restoreActive });
+  }
+
+  function save(partialOrFull = {}) {
+    cancelHydration({ restoreActive: false });
+    const next = writeLocal({ ...getEffective(), ...(partialOrFull && typeof partialOrFull === "object" ? partialOrFull : {}) });
+    if (!isGameplayActive()) scheduleSync(700);
+    return next;
+  }
+
+  function wireLifecycle() {
+    if (wiredLifecycle) return;
+    wiredLifecycle = true;
+    window.addEventListener("online", () => {
+      if (!isGameplayActive() && isDirty()) scheduleSync(1000);
+    });
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && !isGameplayActive() && isDirty()) scheduleSync(1000);
+    });
+    window.addEventListener("poggle:liveparty-ready", () => {
+      if (!isGameplayActive() && isDirty()) scheduleSync(1000);
+    });
+  }
+
+  function startBootHydration({ onApply = null, timeoutMs = HYDRATE_TIMEOUT_MS } = {}) {
+    clearHydrationHandles();
+    hydrationSettled = false;
+    hydrating = false;
+    hydrationSeq++;
+    activeOnApply = typeof onApply === "function" ? onApply : null;
+    setHydratingVisual(false);
+    wireLifecycle();
+
+    const local = loadLocal();
+    if (local) {
+      hydrationSettled = true;
+      if (activeOnApply) activeOnApply(local);
+      if (isDirty()) scheduleSync(1500);
+      return { mode: "local", prefs: local };
+    }
+
+    if (!isOnline() || hasRoomUrlParam() || isInLiveRoom()) {
+      hydrationSettled = true;
+      return { mode: "default" };
+    }
+
+    const budgetMs = Math.max(80, Number(timeoutMs) || HYDRATE_TIMEOUT_MS);
+    const mySeq = hydrationSeq;
+    const deadline = Date.now() + budgetMs;
+    hydrating = true;
+    setHydratingVisual(true);
+
+    hydrationTimer = setTimeout(() => {
+      if (mySeq !== hydrationSeq || hydrationSettled) return;
+      finishHydration({ applyPrefs: null, restoreActive: true });
+    }, budgetMs);
+
+    const runFetch = () => {
+      if (mySeq !== hydrationSeq || hydrationSettled) return;
+      const rem = deadline - Date.now();
+      if (rem <= 20) {
+        finishHydration({ applyPrefs: null, restoreActive: true });
+        return;
+      }
+      Promise.resolve(window.LiveParty.fetchPartyPrefs({ timeoutMs: rem }))
+        .then((res) => {
+          if (mySeq !== hydrationSeq || hydrationSettled) return;
+          if (res && res.ok && res.prefs) {
+            finishHydration({ applyPrefs: sanitize(res.prefs), restoreActive: true });
+          } else {
+            finishHydration({ applyPrefs: null, restoreActive: true });
+          }
+        })
+        .catch(() => {
+          if (mySeq !== hydrationSeq || hydrationSettled) return;
+          finishHydration({ applyPrefs: null, restoreActive: true });
+        });
+    };
+
+    if (window.LiveParty && typeof window.LiveParty.fetchPartyPrefs === "function") {
+      runFetch();
+    } else {
+      livePartyListener = () => runFetch();
+      window.addEventListener("poggle:liveparty-ready", livePartyListener, { once: true });
+    }
+    return { mode: "hydrating" };
+  }
+
+  function onAuthReady(user) {
+    if (user && !isGameplayActive() && isDirty()) {
+      scheduleSync(800);
+    }
+  }
+
+  function onScreenChange(screenName) {
+    if (screenName === "game") {
+      cancelScheduledSync();
+      return;
+    }
+    if (isDirty()) scheduleSync(1200);
+  }
+
+  return {
+    DEFAULTS,
+    sanitize,
+    loadLocal,
+    getEffective,
+    save,
+    isDirty,
+    isHydrating: () => hydrating,
+    syncNow,
+    scheduleSync,
+    startBootHydration,
+    cancelHydration,
+    onAuthReady,
+    onScreenChange
+  };
+})();
+window.PartyPrefsStore = PartyPrefsStore;

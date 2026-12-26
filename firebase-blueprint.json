@@ -403,6 +403,59 @@
         "updatedAt"
       ]
     },
+    "PartyPrefs": {
+      "title": "Single-Player Party Preferences",
+      "description": "Private owner-only remembered single-player Party rules keyed by authenticated UID.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Authenticated player UID matching document ID (immutable)",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "gridSize": {
+          "type": "integer",
+          "description": "Board dimension (4, 5, or 6)",
+          "enum": [4, 5, 6]
+        },
+        "minLen": {
+          "type": "integer",
+          "description": "Minimum word length (3, 4, or 5)",
+          "enum": [3, 4, 5]
+        },
+        "timerSec": {
+          "type": "integer",
+          "description": "Round duration in seconds (30, 60, 90, 120, or 180)",
+          "enum": [30, 60, 90, 120, 180]
+        },
+        "playerCount": {
+          "type": "integer",
+          "description": "Total players including bots (1 = Solo, 2-4 with bots)",
+          "enum": [1, 2, 3, 4]
+        },
+        "botSkill": {
+          "type": "string",
+          "description": "Bot difficulty tier (casual = Easy, sharp = Med, pro = Hard)",
+          "enum": ["casual", "sharp", "pro"],
+          "maxLength": 16
+        },
+        "updatedAt": {
+          "type": "string",
+          "description": "Firestore server timestamp of last preference update (equals request.time; stored natively as Timestamp)"
+        }
+      },
+      "required": [
+        "uid",
+        "gridSize",
+        "minLen",
+        "timerSec",
+        "playerCount",
+        "botSkill",
+        "updatedAt"
+      ]
+    },
     "Suggestion": {
       "title": "Player Suggestion",
       "description": "Write-only free-form player feedback submitted from the Rules & Tips modal (max 150 chars, unreadable by clients).",
@@ -491,6 +544,10 @@
     "/saves/{playerUid}": {
       "schema": "PlayerSave",
       "description": "Private owner-only cloud save backup document (owner get, no list, owner create/update with strict 65536-character cap and immutable uid, no delete)"
+    },
+    "/partyPrefs/{playerUid}": {
+      "schema": "PartyPrefs",
+      "description": "Private owner-only single-player Party preferences (owner get, no list, owner create/update with immutable uid and strict enums, no delete)"
     },
     "/suggestions/{suggestionId}": {
       "schema": "Suggestion",

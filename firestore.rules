@@ -78,6 +78,27 @@ rules_version = '2';
 //   - summary: map (required, 6 fields: name, avatarId, roundsPlayed, achievementsUnlocked, dailyDays, highScore)
 //   - updatedAt: timestamp (required, equals request.time on create/update)
 //
+// Collection: partyPrefs
+// Document ID: {playerUid} — authenticated player's remembered single-player Party settings (owner-only)
+// Fields (7 total, PII-free):
+//   - uid: string (required, immutable, matches document ID, 1-128 chars)
+//   - gridSize: int (required, enum: 4 | 5 | 6)
+//   - minLen: int (required, enum: 3 | 4 | 5)
+//   - timerSec: int (required, enum: 30 | 60 | 90 | 120 | 180)
+//   - playerCount: int (required, enum: 1 | 2 | 3 | 4)
+//   - botSkill: string (required, enum: 'casual' | 'sharp' | 'pro')
+//   - updatedAt: timestamp (required, equals request.time on create/update)
+//
+// Collection: suggestions
+// Document ID: {suggestionId} — auto-ID write-only player feedback drop box
+// Fields (6 client-writable fields, PII-free; admin-only triage updates via REST/Console):
+//   - uid: string (required, matches request.auth.uid, 1-128 chars)
+//   - name: string (required, printable ASCII 1-10 chars excluding HTML/control/bidi, non-blank)
+//   - text: string (required, 1-150 chars, non-blank)
+//   - appVersion: string (required, ^v[0-9]{1,5}$)
+//   - status: string (required, must equal 'new' on client create; admin updates to triaged/planned/in_progress/done/wont_do)
+//   - createdAt: timestamp (required, equals request.time on create)
+//
 // Security note (Live Play & Daily Top 100 — client-direct Firestore, no server-side adjudication):
 //   Because Live Play and Daily Rankings use client-direct Firestore with no
 //   Cloud Functions / Admin SDK, board-path legality, dictionary membership, and
@@ -157,9 +178,16 @@ rules_version = '2';
 //   - update: Owner only, valid 6-field schema, uid immutable, updatedAt == request.time
 //   - delete: Denied (false)
 //
+// /partyPrefs/{playerUid}
+//   - get:    Owner only (isOwner(playerUid))
+//   - list:   Denied (false)
+//   - create: Owner only, valid 7-field schema, updatedAt == request.time
+//   - update: Owner only, valid 7-field schema, uid immutable, updatedAt == request.time
+//   - delete: Denied (false)
+//
 // /suggestions/{suggestionId}
 //   - get/list:      Denied (false — admin-only read via console/REST)
-//   - create:        Authenticated, valid 5-field schema (uid == request.auth.uid, text 1..150 chars non-blank), createdAt == request.time
+//   - create:        Authenticated, valid 6-field schema (uid == request.auth.uid, name, text 1..150 chars non-blank, appVersion, status == 'new'), createdAt == request.time
 //   - update/delete: Denied (false)
 //
 // Default: Deny all other paths.
@@ -323,6 +351,24 @@ service cloud.firestore {
         && data.status is string
         && data.status == 'new'
         && data.createdAt is timestamp;
+    }
+
+    function isValidPartyPrefs(data, playerUid) {
+      return data.keys().hasAll([
+          'uid', 'gridSize', 'minLen', 'timerSec', 'playerCount', 'botSkill', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'uid', 'gridSize', 'minLen', 'timerSec', 'playerCount', 'botSkill', 'updatedAt'
+        ])
+        && data.uid is string
+        && data.uid == playerUid
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.gridSize is int && data.gridSize in [4, 5, 6]
+        && data.minLen is int && data.minLen in [3, 4, 5]
+        && data.timerSec is int && data.timerSec in [30, 60, 90, 120, 180]
+        && data.playerCount is int && data.playerCount in [1, 2, 3, 4]
+        && data.botSkill is string && data.botSkill in ['casual', 'sharp', 'pro']
+        && data.updatedAt is timestamp;
     }
 
     function isSubmitWindowOpen(room) {
@@ -854,6 +900,22 @@ service cloud.firestore {
 
       allow update: if isOwner(playerUid)
         && isValidSave(request.resource.data, playerUid)
+        && areImmutableFieldsUnchanged(['uid'])
+        && request.resource.data.updatedAt == request.time;
+
+      allow delete: if false;
+    }
+
+    match /partyPrefs/{playerUid} {
+      allow get: if isOwner(playerUid);
+      allow list: if false;
+
+      allow create: if isOwner(playerUid)
+        && isValidPartyPrefs(request.resource.data, playerUid)
+        && request.resource.data.updatedAt == request.time;
+
+      allow update: if isOwner(playerUid)
+        && isValidPartyPrefs(request.resource.data, playerUid)
         && areImmutableFieldsUnchanged(['uid'])
         && request.resource.data.updatedAt == request.time;
 

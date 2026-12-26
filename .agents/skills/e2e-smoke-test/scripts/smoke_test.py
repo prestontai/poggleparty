@@ -162,6 +162,12 @@ def run_static_checks(repo_root: Path) -> None:
     assert 'status: "new"' in mp_text, (
         "multiplayer.js must write status: \"new\" when submitting suggestions"
     )
+    assert "match /partyPrefs/{playerUid}" in rules_text and "isValidPartyPrefs" in rules_text, (
+        "firestore.rules must protect /partyPrefs/{playerUid} with isValidPartyPrefs"
+    )
+    assert "fetchPartyPrefs" in mp_text and "savePartyPrefs" in mp_text, (
+        "multiplayer.js must implement fetchPartyPrefs and savePartyPrefs"
+    )
     print(f"PASS [Static 3/3]: sw.js CORE_ASSETS & app.js MODULAR_ASSETS cover all {len(referenced)} local index.html refs + API bypass guard + 23 audio MP3s + {len(icon_refs)} icon/share assets present")
 
 
@@ -1407,6 +1413,132 @@ def run_e2e_checks(base_url: str) -> None:
                 "hapticsKey": "0",
                 "themeKey": "classic",
             }, f"Settings persistence mismatch after reload: {prefs_ok}"
+            reload_party_ok = page.evaluate(
+                """() => {
+                  const mid = document.getElementById("lobbyMiddleSlot");
+                  const soloBtn = document.querySelector('#playerCountGroup [data-players="1"]');
+                  return {
+                    playerCount: State.config.playerCount,
+                    soloActive: !!(soloBtn && soloBtn.classList.contains("active")),
+                    hydrating: !!(mid && mid.classList.contains("party-prefs-hydrating"))
+                  };
+                }"""
+            )
+            assert reload_party_ok == {
+                "playerCount": 1,
+                "soloActive": True,
+                "hydrating": False,
+            }, f"Expected remembered Party playerCount=1 after reload, got: {reload_party_ok}"
+            party_prefs_ok = page.evaluate(
+                """async () => {
+                  const sleep = (ms) => new Promise(r => setTimeout(r, ms));
+                  const origLs = localStorage.getItem("poggle_party_prefs_v1");
+                  const origSync = localStorage.getItem("poggle_party_prefs_synced_v1");
+                  const origCfg = { ...State.config };
+                  const origScreen = State.screen;
+                  const origFetch = window.LiveParty.fetchPartyPrefs;
+                  const origSave = window.LiveParty.savePartyPrefs;
+                  try {
+                    // 1. Cloud hydration on empty local cache (calm neutral pills -> single apply)
+                    localStorage.removeItem("poggle_party_prefs_v1");
+                    localStorage.removeItem("poggle_party_prefs_synced_v1");
+                    applyLobbyConfig({ mode: "party", gridSize: 4, minLen: 3, timerSec: 90, playerCount: 3, botSkill: "sharp" });
+                    window.LiveParty.fetchPartyPrefs = () => new Promise(resolve => {
+                      setTimeout(() => resolve({ ok: true, prefs: { gridSize: 5, minLen: 4, timerSec: 120, playerCount: 4, botSkill: "pro" } }), 60);
+                    });
+                    const h1 = PartyPrefsStore.startBootHydration({ timeoutMs: 400, onApply: (p) => applyLobbyConfig(p || {}) });
+                    const mid = document.getElementById("lobbyMiddleSlot");
+                    const activeDuringHydrate = document.querySelectorAll("#gridGroup .seg-btn.active, #minLenGroup .seg-btn.active, #timerGroup .seg-btn.active, #playerCountGroup .seg-btn.active, #botSkillGroup .seg-btn.active").length;
+                    const hydratingClass = !!(mid && mid.classList.contains("party-prefs-hydrating"));
+                    await sleep(140);
+                    const cloudApplied = h1.mode === "hydrating"
+                      && hydratingClass
+                      && activeDuringHydrate === 0
+                      && !mid.classList.contains("party-prefs-hydrating")
+                      && State.config.gridSize === 5
+                      && State.config.minLen === 4
+                      && State.config.timerSec === 120
+                      && State.config.playerCount === 4
+                      && State.config.botSkill === "pro"
+                      && !!document.querySelector('#gridGroup [data-grid="5"].active')
+                      && !!document.querySelector('#botSkillGroup [data-skill="pro"].active')
+                      && !!localStorage.getItem("poggle_party_prefs_v1");
+
+                    // 2. Timeout fallback + strict no-late-jump guarantee
+                    localStorage.removeItem("poggle_party_prefs_v1");
+                    localStorage.removeItem("poggle_party_prefs_synced_v1");
+                    applyLobbyConfig({ mode: "party", gridSize: 4, minLen: 3, timerSec: 90, playerCount: 3, botSkill: "sharp" });
+                    window.LiveParty.fetchPartyPrefs = () => new Promise(resolve => {
+                      setTimeout(() => resolve({ ok: true, prefs: { gridSize: 6, minLen: 5, timerSec: 180, playerCount: 2, botSkill: "casual" } }), 250);
+                    });
+                    PartyPrefsStore.startBootHydration({ timeoutMs: 100, onApply: (p) => applyLobbyConfig(p || {}) });
+                    await sleep(150);
+                    const afterTimeoutDefault = !mid.classList.contains("party-prefs-hydrating")
+                      && State.config.gridSize === 4
+                      && State.config.timerSec === 90
+                      && State.config.playerCount === 3
+                      && State.config.botSkill === "sharp";
+                    await sleep(180);
+                    const noLateJump = State.config.gridSize === 4
+                      && State.config.minLen === 3
+                      && State.config.timerSec === 90
+                      && State.config.playerCount === 3
+                      && State.config.botSkill === "sharp";
+
+                    // 3. User-interaction cancellation during hydration (user click wins)
+                    localStorage.removeItem("poggle_party_prefs_v1");
+                    localStorage.removeItem("poggle_party_prefs_synced_v1");
+                    applyLobbyConfig({ mode: "party", gridSize: 4, minLen: 3, timerSec: 90, playerCount: 3, botSkill: "sharp" });
+                    window.LiveParty.fetchPartyPrefs = () => new Promise(resolve => {
+                      setTimeout(() => resolve({ ok: true, prefs: { gridSize: 6, minLen: 5, timerSec: 180, playerCount: 2, botSkill: "casual" } }), 200);
+                    });
+                    PartyPrefsStore.startBootHydration({ timeoutMs: 400, onApply: (p) => applyLobbyConfig(p || {}) });
+                    document.querySelector('#timerGroup [data-time="60"]').click();
+                    await sleep(260);
+                    const clickWins = State.config.timerSec === 60
+                      && !mid.classList.contains("party-prefs-hydrating")
+                      && !!document.querySelector('#timerGroup [data-time="60"].active');
+
+                    // 4. Gameplay write deferral + between-game sync deduplication
+                    let saveCalls = 0;
+                    let savedPayload = null;
+                    window.LiveParty.savePartyPrefs = async (p) => {
+                      saveCalls++;
+                      savedPayload = p;
+                      return { ok: true, uid: "test-uid", prefs: p };
+                    };
+                    localStorage.removeItem("poggle_party_prefs_synced_v1");
+                    State.screen = "game";
+                    PartyPrefsStore.save({ gridSize: 5, minLen: 4, timerSec: 120, playerCount: 4, botSkill: "pro" });
+                    const gameRes = await PartyPrefsStore.syncNow();
+                    const gameDeferred = gameRes.skipped === true && saveCalls === 0;
+                    State.screen = "lobby";
+                    const sync1 = await PartyPrefsStore.syncNow();
+                    const sync2 = await PartyPrefsStore.syncNow();
+                    const validSync = sync1.ok === true && sync1.wrote === true && saveCalls === 1
+                      && sync2.ok === true && sync2.wrote === false && !PartyPrefsStore.isDirty()
+                      && !!savedPayload && savedPayload.gridSize === 5 && savedPayload.minLen === 4
+                      && savedPayload.timerSec === 120 && savedPayload.playerCount === 4 && savedPayload.botSkill === "pro";
+
+                    return {
+                      ok: cloudApplied && afterTimeoutDefault && noLateJump && clickWins && gameDeferred && validSync,
+                      cloudApplied, afterTimeoutDefault, noLateJump, clickWins, gameDeferred, validSync,
+                      activeDuringHydrate, hydratingClass, saveCalls
+                    };
+                  } finally {
+                    window.LiveParty.fetchPartyPrefs = origFetch;
+                    window.LiveParty.savePartyPrefs = origSave;
+                    State.screen = origScreen;
+                    PartyPrefsStore.cancelHydration({ restoreActive: false });
+                    if (origLs !== null) localStorage.setItem("poggle_party_prefs_v1", origLs);
+                    else localStorage.removeItem("poggle_party_prefs_v1");
+                    if (origSync !== null) localStorage.setItem("poggle_party_prefs_synced_v1", origSync);
+                    else localStorage.removeItem("poggle_party_prefs_synced_v1");
+                    applyLobbyConfig(origCfg);
+                  }
+                }"""
+            )
+            assert party_prefs_ok.get("ok"), f"PartyPrefsStore check failed: {party_prefs_ok}"
             # Restore defaults so later tests run on seasonal auto theme
             page.evaluate("() => { HapticsEngine.setEnabled(true); ThemeEngine.setThemeMode('auto'); }")
             page.click("#btnLobbyOpenStats")

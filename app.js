@@ -182,6 +182,9 @@
       if (typeof CloudBackup !== "undefined" && typeof CloudBackup.onScreenChange === "function") {
         CloudBackup.onScreenChange(name);
       }
+      if (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.onScreenChange === "function") {
+        PartyPrefsStore.onScreenChange(name);
+      }
       if (name === "lobby") {
         if (typeof HistoryStore !== "undefined") HistoryStore.renderLobbyStrip();
         if (typeof AchievementsStore !== "undefined") AchievementsStore.renderDockCount();
@@ -2056,8 +2059,24 @@
       if (typeof LiveRoomController !== "undefined") LiveRoomController.renderUI();
     }
 
+    function persistSoloPartyPrefs() {
+      if (typeof PartyPrefsStore === "undefined" || typeof PartyPrefsStore.save !== "function") return;
+      if (typeof LiveRoomController !== "undefined" && LiveRoomController.isInRoom()) return;
+      if (State.config.mode !== "party") return;
+      PartyPrefsStore.save({
+        gridSize: State.config.gridSize,
+        minLen: State.config.minLen,
+        timerSec: State.config.timerSec,
+        playerCount: State.config.playerCount,
+        botSkill: State.config.botSkill
+      });
+    }
+
     bindSegmentGroup("modeGroup", "mode", (val) => {
       if (typeof LiveRoomController !== "undefined" && LiveRoomController.isInRoom()) return;
+      if (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.isHydrating === "function" && PartyPrefsStore.isHydrating()) {
+        PartyPrefsStore.cancelHydration({ restoreActive: false });
+      }
       applyLobbyConfig({ mode: val });
     });
 
@@ -2072,6 +2091,10 @@
         return;
       }
       State.config[key] = next;
+      if (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.isHydrating === "function" && PartyPrefsStore.isHydrating()) {
+        PartyPrefsStore.cancelHydration({ restoreActive: true });
+      }
+      persistSoloPartyPrefs();
     }
 
     bindSegmentGroup("gridGroup", "grid", (val) => handleLobbyRuleChange("gridSize", "gridSize", val));
@@ -2082,10 +2105,18 @@
       State.config.playerCount = Number(val);
       els.botSkillWrap.classList.toggle("opacity-40", State.config.playerCount === 1);
       els.botSkillWrap.classList.toggle("pointer-events-none", State.config.playerCount === 1);
+      if (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.isHydrating === "function" && PartyPrefsStore.isHydrating()) {
+        PartyPrefsStore.cancelHydration({ restoreActive: true });
+      }
+      persistSoloPartyPrefs();
     });
 
     bindSegmentGroup("botSkillGroup", "skill", (val) => {
       State.config.botSkill = val;
+      if (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.isHydrating === "function" && PartyPrefsStore.isHydrating()) {
+        PartyPrefsStore.cancelHydration({ restoreActive: true });
+      }
+      persistSoloPartyPrefs();
     });
 
     bindSegmentGroup("survivalDiffGroup", "survSkill", (val) => {
@@ -2094,6 +2125,9 @@
     });
 
     document.getElementById("btnStartGame").addEventListener("click", () => {
+      if (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.isHydrating === "function" && PartyPrefsStore.isHydrating()) {
+        PartyPrefsStore.cancelHydration({ restoreActive: true });
+      }
       if (typeof LiveRoomController !== "undefined" && LiveRoomController.isInRoom()) {
         LiveRoomController.hostStartRound(false);
         return;
@@ -2728,10 +2762,19 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v98";
+    const APP_VERSION = "v99";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v99",
+        date: "Dec 26, 2026",
+        title: "Remembered Single-Player Party Settings",
+        items: [
+          "Single-player Party rules (grid, min letters, timer, players, and bot skill) are now automatically remembered across sessions and backed up to your account",
+          "Loads instantly from local cache, checks the cloud briefly with calm neutral pills on fresh devices, and falls back smoothly to defaults without jumping controls"
+        ]
+      },
       {
         version: "v98",
         date: "Dec 25, 2026",
@@ -3124,6 +3167,11 @@
       AvatarStore.renderEverywhere();
       syncSettingsUI();
       if (typeof initResultsPager === "function") initResultsPager();
+      if (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.startBootHydration === "function") {
+        PartyPrefsStore.startBootHydration({
+          onApply: (prefs) => applyLobbyConfig(prefs || {})
+        });
+      }
       showScreen("lobby");
       LiveRoomController.consumeUrlParamsOnBoot();
       requestAnimationFrame(() => document.documentElement.classList.remove("app-booting"));

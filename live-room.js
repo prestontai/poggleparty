@@ -859,6 +859,9 @@ const LiveRoomController = (() => {
     }
 
     if (isInRoom() && lpState.room) {
+      if (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.isHydrating === "function" && PartyPrefsStore.isHydrating()) {
+        PartyPrefsStore.cancelHydration({ restoreActive: false });
+      }
       startRoomSyncWatchdog();
       const r = lpState.room;
       saveActiveRoomSession(r.roomCode);
@@ -1370,7 +1373,10 @@ const LiveRoomController = (() => {
     if (window.LiveParty) {
       try { await window.LiveParty.leaveRoom(); } catch (_) {}
     }
-    applyLobbyConfig({});
+    const soloPrefs = (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.getEffective === "function")
+      ? PartyPrefsStore.getEffective()
+      : {};
+    applyLobbyConfig(soloPrefs);
     renderUI();
     const menuEl = document.getElementById("gameMenuModal");
     if (menuEl && !menuEl.classList.contains("hidden")) closeGameMenu();
@@ -1618,7 +1624,12 @@ const LiveRoomController = (() => {
     if (wired) return;
     wired = true;
 
-    bindClick("btnLobbyLivePlay", () => openModal());
+    bindClick("btnLobbyLivePlay", () => {
+      if (typeof PartyPrefsStore !== "undefined" && typeof PartyPrefsStore.isHydrating === "function" && PartyPrefsStore.isHydrating()) {
+        PartyPrefsStore.cancelHydration({ restoreActive: true });
+      }
+      openModal();
+    });
     bindClick("btnPartyOpenQr", () => openModal("host"));
     bindClick("btnPartyGoLobby", closeModal);
     bindClick("btnClosePartyRoom", closeModal);

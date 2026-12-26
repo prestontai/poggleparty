@@ -1856,6 +1856,71 @@ async function saveCloudBackup({ clientUpdatedAtMs, payloadJson, summary } = {})
   }
 }
 
+function sanitizePartyPrefs(raw = {}) {
+  const src = raw && typeof raw === "object" ? raw : {};
+  const g = typeof src.gridSize === "boolean" ? NaN : Number(src.gridSize);
+  const ml = typeof src.minLen === "boolean" ? NaN : Number(src.minLen);
+  const ts = typeof src.timerSec === "boolean" ? NaN : Number(src.timerSec);
+  const pc = typeof src.playerCount === "boolean" ? NaN : Number(src.playerCount);
+  const bs = typeof src.botSkill === "string" ? src.botSkill : "";
+  return {
+    gridSize: VALID_GRID_SIZES.includes(g) ? g : 4,
+    minLen: VALID_MIN_LENS.includes(ml) ? ml : 3,
+    timerSec: VALID_TIMER_SECS.includes(ts) ? ts : 90,
+    playerCount: [1, 2, 3, 4].includes(pc) ? pc : 3,
+    botSkill: VALID_BOT_SKILLS.includes(bs) ? bs : "sharp"
+  };
+}
+
+async function fetchPartyPrefs({ timeoutMs = 800 } = {}) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return { ok: false, offline: true, prefs: null };
+  }
+  const budgetMs = Math.max(100, Math.min(5000, Number(timeoutMs) || 800));
+  let timer = null;
+  try {
+    const work = (async () => {
+      const user = await waitForAuthReady(budgetMs);
+      if (!user || !db) return { ok: true, prefs: null, noUser: true };
+      const snap = await getDoc(doc(db, "partyPrefs", user.uid));
+      if (!snap.exists()) return { ok: true, prefs: null };
+      const data = snap.data() || {};
+      return {
+        ok: true,
+        prefs: sanitizePartyPrefs(data),
+        updatedAtMs: timestampMs(data.updatedAt)
+      };
+    })().catch(() => ({ ok: false, prefs: null }));
+    const timeout = new Promise((resolve) => {
+      timer = setTimeout(() => resolve({ ok: false, timedOut: true, prefs: null }), budgetMs);
+    });
+    return await Promise.race([work, timeout]);
+  } catch (_) {
+    return { ok: false, prefs: null };
+  } finally {
+    if (timer) clearTimeout(timer);
+  }
+}
+
+async function savePartyPrefs(raw = {}) {
+  if (typeof navigator !== "undefined" && navigator.onLine === false) {
+    return { ok: false, offline: true };
+  }
+  const clean = sanitizePartyPrefs(raw);
+  const session = await ensureAnonymousSession({ silent: true });
+  if (!session || !session.ok || !db) return { ok: false, offline: true };
+  try {
+    await setDoc(doc(db, "partyPrefs", session.uid), {
+      uid: session.uid,
+      ...clean,
+      updatedAt: serverTimestamp()
+    });
+    return { ok: true, uid: session.uid, prefs: clean };
+  } catch (_) {
+    return { ok: false };
+  }
+}
+
 async function submitSuggestion({ text, name, appVersion } = {}) {
   if (typeof navigator !== "undefined" && navigator.onLine === false) {
     return { ok: false, offline: true, message: "You appear offline — reconnect to send." };
@@ -2061,9 +2126,40 @@ window.LiveParty = {
   submitDailyScore,
   fetchDailyLeaderboard,
   saveCloudBackup,
+  fetchPartyPrefs,
+  savePartyPrefs,
   submitSuggestion
 };
 try { window.dispatchEvent(new Event("poggle:liveparty-ready")); } catch (_) {}
+
+const authReadyResolvers = [];
+
+function resolveAuthReady(user) {
+  while (authReadyResolvers.length > 0) {
+    const fn = authReadyResolvers.shift();
+    try { fn(user || null); } catch (_) {}
+  }
+}
+
+function waitForAuthReady(timeoutMs = 800) {
+  if (state.ready) {
+    return Promise.resolve(auth && auth.currentUser ? auth.currentUser : null);
+  }
+  return new Promise((resolve) => {
+    let done = false;
+    let timer = null;
+    const finish = (user) => {
+      if (done) return;
+      done = true;
+      if (timer) clearTimeout(timer);
+      const idx = authReadyResolvers.indexOf(finish);
+      if (idx >= 0) authReadyResolvers.splice(idx, 1);
+      resolve(user || null);
+    };
+    authReadyResolvers.push(finish);
+    timer = setTimeout(() => finish(null), Math.max(50, Number(timeoutMs) || 800));
+  });
+}
 
 const FIREBASE_CONFIG = {
   apiKey: "AIzaSyBISN4EFhiAv3P4W1aCpC1x4iAfCzd3bpU",
@@ -2088,6 +2184,9 @@ async function init() {
         if (window.CloudBackup && typeof window.CloudBackup.onAuthReady === "function") {
           window.CloudBackup.onAuthReady();
         }
+        if (window.PartyPrefsStore && typeof window.PartyPrefsStore.onAuthReady === "function") {
+          window.PartyPrefsStore.onAuthReady(user);
+        }
       } else {
         detachRoomListeners();
         state.user = null;
@@ -2096,11 +2195,13 @@ async function init() {
         state.players = [];
       }
       state.ready = true;
+      resolveAuthReady(user);
       emit();
     });
   } catch (err) {
     state.initError = err instanceof Error ? err.message : String(err);
     state.ready = true;
+    resolveAuthReady(null);
     emit();
   }
 }
