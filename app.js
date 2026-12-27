@@ -2854,10 +2854,19 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v102";
+    const APP_VERSION = "v103";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v103",
+        date: "Dec 26, 2026",
+        title: "Reliable Mobile Back-Gesture Guard",
+        items: [
+          "Arms the Back-button guard only on real user gestures so Chrome, Firefox Android, and Safari stop skipping past it on accidental swipes",
+          "Added Back-swipe protection inside Live Play rooms, a floating warning toast during rounds, and iOS Safari edge-swipe blocking on the board screen without changing board visuals"
+        ]
+      },
       {
         version: "v102",
         date: "Dec 26, 2026",
@@ -3185,23 +3194,65 @@
     });
 
     // Accidental-Exit Navigation Guard (Android/iOS Back swipe, hardware Back, & mid-round/room unload)
-    let navGuardArmed = false;
-    let lastLobbyBackAt = 0;
+    // Arms history guard only on real trusted user gestures so browsers never flag it under
+    // History Manipulation Intervention (Chrome, Firefox Android, and Safari).
+    let navGuardSeq = 0;
+    let navGuardArmed = !!(history.state && history.state.poggleGuard);
+    let navGuardNeedsArm = !navGuardArmed;
 
-    function armNavGuard() {
-      try {
-        history.pushState({ poggleGuard: true }, "", window.location.href);
+    function armNavGuardFromGesture(e) {
+      if (!navGuardNeedsArm) return;
+      if (e && e.isTrusted === false) return;
+      if (e && e.type === "keydown" && e.key === "Escape") return;
+      if (history.state && history.state.poggleGuard) {
         navGuardArmed = true;
+        navGuardNeedsArm = false;
+        return;
+      }
+      try {
+        history.pushState({ poggleGuard: true, seq: ++navGuardSeq }, "", window.location.href);
+        navGuardArmed = true;
+        navGuardNeedsArm = false;
       } catch (_) {}
     }
 
-    window.addEventListener("popstate", () => {
+    window.addEventListener("pointerup", armNavGuardFromGesture, { capture: true, passive: true });
+    window.addEventListener("touchend", armNavGuardFromGesture, { capture: true, passive: true });
+    window.addEventListener("click", armNavGuardFromGesture, { capture: true, passive: true });
+    window.addEventListener("keydown", armNavGuardFromGesture, { capture: true, passive: true });
+
+    // iOS Safari edge-swipe back/forward guard during active gameplay (leaves board visuals unchanged)
+    window.addEventListener("touchstart", (e) => {
+      if (State.screen !== "game" || isAnyModalOpen()) return;
+      if (!e.touches || e.touches.length !== 1) return;
+      if (e.target && typeof e.target.closest === "function" && e.target.closest("button, a, input, textarea, select, [role='button']")) {
+        return;
+      }
+      const x = e.touches[0].clientX;
+      const onEdge = x <= 28 || x >= window.innerWidth - 28;
+      const boardWrap = document.getElementById("boardWrap");
+      const inBoard = !!(boardWrap && e.target && boardWrap.contains(e.target));
+      if ((onEdge || inBoard) && e.cancelable) {
+        e.preventDefault();
+      }
+    }, { capture: true, passive: false });
+
+    window.addEventListener("popstate", (e) => {
+      // Ignore Forward/pop landing back onto our guard entry
+      if (e && e.state && e.state.poggleGuard) {
+        navGuardArmed = true;
+        navGuardNeedsArm = false;
+        return;
+      }
+      // Do NOT pushState here without user activation; the next real tap/swipe/keypress re-arms cleanly
+      navGuardArmed = false;
+      navGuardNeedsArm = true;
+
       // 1. Close topmost open modal first (strictly ordered by visual stacking)
       for (const [id, closeFn] of MODAL_BACK_STACK) {
         const el = document.getElementById(id);
         if (el && !el.classList.contains("hidden")) {
           closeFn(el);
-          armNavGuard();
           return;
         }
       }
@@ -3209,24 +3260,24 @@
       // 2. Never leave an active round on accidental Back swipe
       if (State.screen === "game") {
         setFeedback("Use Menu or Exit to leave round", "warn");
-        armNavGuard();
+        showUpdateToast("Use Menu or Exit to leave round");
         return;
       }
 
       // 3. On Results / Stats / Achievements, Back returns cleanly to Lobby
       if (State.screen !== "lobby") {
         exitToLobby();
-        armNavGuard();
         return;
       }
 
-      // 4. On Lobby, require double-Back within 2s to exit Poggle
-      const now = Date.now();
-      if (now - lastLobbyBackAt > 2000) {
-        lastLobbyBackAt = now;
-        showUpdateToast("Press Back again to exit");
-        armNavGuard();
+      // 4. Inside a Live Play room on Lobby, prompt user to tap Leave explicitly
+      if (typeof LiveRoomController !== "undefined" && typeof LiveRoomController.isInRoom === "function" && LiveRoomController.isInRoom()) {
+        showUpdateToast("Tap Leave to exit the Live Room");
+        return;
       }
+
+      // 5. On plain Lobby, staying on the base entry lets an immediate second Back exit naturally
+      showUpdateToast("Press Back again to exit");
     });
 
     // Prompt before closing/refreshing tab during an active round or while inside a Live Play room
@@ -3296,7 +3347,7 @@
       showScreen("lobby");
       LiveRoomController.consumeUrlParamsOnBoot();
       requestAnimationFrame(() => document.documentElement.classList.remove("app-booting"));
-      if (!navGuardArmed) armNavGuard();
+      // Intentionally do not pushState on boot; armNavGuardFromGesture arms on first trusted gesture.
       if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {
         const hadController = !!navigator.serviceWorker.controller;
         let reloadedForUpdate = false;

@@ -1662,7 +1662,7 @@ const LiveRoomController = (() => {
           showStatus("roomJoinStatus", "Connecting to room " + code + "…", false);
         }
         if (window.location.protocol === "http:" || window.location.protocol === "https:") {
-          window.history.replaceState(null, "", window.location.pathname);
+          window.history.replaceState(window.history.state, "", window.location.pathname);
         }
       }
     } catch (_) {}

@@ -403,6 +403,9 @@ def run_e2e_checks(base_url: str) -> None:
                 "() => performance.getEntriesByType('resource').filter(r => r.name.includes('/audio/')).map(r => r.name)"
             )
             assert len(cold_audio_reqs) == 0, f"Expected 0 /audio/ fetches on cold boot, got: {cold_audio_reqs}"
+            assert not page.evaluate("() => !!(history.state && history.state.poggleGuard)"), (
+                "Expected history guard NOT armed before first user gesture"
+            )
             print(f"PASS [1/11]: Boot & Lobby (Dictionary: {dict_count:,} words, theme='{boot_theme['active']}', 0 cold audio fetches, no overflow)")
 
             # 2. Lobby Mode Controls (Party / Survival / Daily)
@@ -411,6 +414,9 @@ def run_e2e_checks(base_url: str) -> None:
             assert page.evaluate("() => document.getElementById('lobbyMiddleSlot').classList.contains('mode-party')"), "Expected mode-party on #lobbyMiddleSlot in solo Party"
             mode_y_party = page.locator("#modeGroup").bounding_box()["y"]
             page.click('#modeGroup [data-mode="daily"]')
+            assert page.evaluate("() => !!(history.state && history.state.poggleGuard)"), (
+                "Expected history guard armed after first trusted user click"
+            )
             mode_y_daily = page.locator("#modeGroup").bounding_box()["y"]
             assert abs(mode_y_daily - mode_y_party) <= 2, f"Expected #modeGroup anchored in Daily (party={mode_y_party}, daily={mode_y_daily})"
             assert_visible(page, "#dailyUnplayedDot")
@@ -815,6 +821,26 @@ def run_e2e_checks(base_url: str) -> None:
             page.set_viewport_size({"width": 390, "height": 844})
             page.wait_for_timeout(120)
             assert_visible(page, "#liveWordBar")
+
+            # User-activated Back guard during gameplay: intercepts Back, shows toast, waits for next gesture to re-arm
+            assert page.evaluate("() => !!(history.state && history.state.poggleGuard)"), (
+                "Expected history guard armed during Party gameplay"
+            )
+            page.evaluate("() => history.back()")
+            page.wait_for_timeout(120)
+            assert_visible(page, "#screenGame")
+            assert page.evaluate("() => State.screen === 'game'"), "Expected Back during gameplay to stay on game screen"
+            toast_txt = (page.locator("#updateStatusToast").text_content() or "").strip()
+            assert "Use Menu or Exit to leave round" in toast_txt, (
+                f"Expected Back guard toast during gameplay, got '{toast_txt}'"
+            )
+            assert not page.evaluate("() => !!(history.state && history.state.poggleGuard)"), (
+                "Expected popstate NOT to pushState without user activation"
+            )
+            page.click("#btnRotate")
+            assert page.evaluate("() => !!(history.state && history.state.poggleGuard)"), (
+                "Expected next trusted user click to re-arm history guard"
+            )
 
             board_snapshot = page.evaluate("() => State.board.slice()")
             page.evaluate("() => { State.timeLeft = 0; endRound(); }")
