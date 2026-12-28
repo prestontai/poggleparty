@@ -107,6 +107,7 @@ self.addEventListener("fetch", (event) => {
     || url.pathname.endsWith("/how-to-play.html")
     || url.pathname.endsWith("/robots.txt")
     || url.pathname.endsWith("/sitemap.xml")
+    || url.pathname.endsWith("/google29fe08798c8f3eb2.html")
   )) {
     return;
   }
