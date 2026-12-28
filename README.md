@@ -1,5 +1,7 @@
 # Poggle Party
 
+**Play Live:** [https://prestontai.github.io/poggleparty/](https://prestontai.github.io/poggleparty/) · [How to Play & FAQ](https://prestontai.github.io/poggleparty/how-to-play.html)
+
 Offline-capable, zero-build word game PWA with **84,040** words, **Party**, **Survival**, **Daily Puzzle**, **120 Achievements**, **Daily Ranking (Top 10)**, **Live Play** (online QR & link multiplayer), and built-in British voiceover callouts.
 
 ## Features
@@ -43,8 +45,8 @@ Zero-build static PWA (no bundler or `npm` install needed; precompiled `tailwind
 | [audio.js](audio.js) | Web Audio SFX synthesizer and lazy mode-aware loader for `audio/*.mp3` voiceover clips |
 | [audio/](audio/) | 23 standalone binary British woman MP3 voiceover clips (12 core + 11 multiplayer) |
 | [avatars.js](avatars.js) | 9 avatars (8 cartoon SVG + Blooper photo), nickname persistence, live profile sync, and promo cards |
-| [sw.js](sw.js) | Offline service worker (`CACHE_NAME = "poggle-party-pwa-v88"`, persistent `poggle-party-audio-v1` cache, cross-origin API bypass) |
-| [icons/](icons/) | SVG favicon, PNG app icons (`180`, `192`, `512`), and Open Graph link preview card (`og-card.png`) |
+| [sw.js](sw.js) | Offline service worker (`CACHE_NAME = "poggle-party-pwa-v105"`, persistent `poggle-party-audio-v1` cache, cross-origin API & SEO page bypass) |
+| [icons/](icons/) | SVG favicon, PNG app icons (`180`, `192`, `512`), and Open Graph link preview card (`og-card-v2.jpg`) |
 | [manifest.json](manifest.json) | PWA web app manifest |
 | [firestore.rules](firestore.rules) | Cloud Firestore security rules for `/rooms`, `/players`, sealed `/submissions`, `/profiles`, and `/dailyScores` |
 | [.github/workflows/smoke-test.yml](.github/workflows/smoke-test.yml) | GitHub Actions CI running static integrity checks and headless Chromium E2E smoke tests |

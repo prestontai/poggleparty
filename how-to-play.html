@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en" prefix="og: https://ogp.me/ns#">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self';" />
+  <title>How to Play Poggle Party — Rules, Scoring, Live Play &amp; FAQ</title>
+  <meta name="description" content="Learn how to play Poggle Party: Party Mode, Live Play online multiplayer rooms up to 10 players, Survival Mode, Daily Puzzle, 2× Unique scoring, controls, and FAQ." />
+  <meta name="robots" content="index, follow" />
+  <meta name="theme-color" content="#2d0854" />
+  <link rel="canonical" href="https://prestontai.github.io/poggleparty/how-to-play.html" />
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <meta property="og:type" content="article" />
+  <meta property="og:locale" content="en_US" />
+  <meta property="og:site_name" content="Poggle Party" />
+  <meta property="og:url" content="https://prestontai.github.io/poggleparty/how-to-play.html" />
+  <meta property="og:title" content="How to Play Poggle Party — Rules, Scoring &amp; FAQ" />
+  <meta property="og:description" content="Complete guide to Poggle Party's game modes, 2× Unique word bonus, Live Play multiplayer, Survival Mode, Daily Puzzle, and tips." />
+  <meta property="og:image" content="https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg" />
+  <meta property="og:image:width" content="1200" />
+  <meta property="og:image:height" content="630" />
+  <meta name="twitter:card" content="summary_large_image" />
+  <meta name="twitter:title" content="How to Play Poggle Party — Rules, Scoring &amp; FAQ" />
+  <meta name="twitter:description" content="Complete guide to Poggle Party's game modes, 2× Unique word bonus, Live Play multiplayer, Survival Mode, and Daily Puzzle." />
+  <meta name="twitter:image" content="https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "FAQPage",
+    "mainEntity": [
+      {
+        "@type": "Question",
+        "name": "How do you play Poggle Party?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Swipe across adjacent or diagonal letter tiles (or type directly on a keyboard) to spell valid English words before the timer runs out. Every board guarantees zero dead letters, so every tile is part of at least one valid word."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How does Live Play online multiplayer work?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Open Live Play from the Party tab to join an open room, enter a 6-character room code, or scan a friend's QR code. Up to 10 human players (plus up to 3 optional bots) compete on the exact same board with a synced 3-2-1 countdown, live leaderboard, and post-round emoji reactions."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "How is scoring and the 2× Unique bonus calculated?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Words earn 1 pt for 3 letters, 2 pts for 4 letters, 3 pts for 5 letters, and +1 pt for each additional letter. In Party and Live Play rounds, any valid word that no other player finds scores double points (2× Unique)."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "What is Survival Mode?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Survival Mode starts you on a 4×4 board with 45 seconds on the clock (capped at 60s). Every word adds bonus time as the board expands four times (Up, Right, Down, Left) up to a 6×6 grid, with blinking warnings before tiles swap."
+        }
+      },
+      {
+        "@type": "Question",
+        "name": "Is Poggle Party free, offline-friendly, and account-free?",
+        "acceptedAnswer": {
+          "@type": "Answer",
+          "text": "Yes. Poggle Party is completely free in any web browser with no signup required. Party Mode, Survival Mode, and the Daily Puzzle dictionary (84,040 words) work offline once loaded, and you can install it to your home screen as a PWA."
+        }
+      }
+    ]
+  }
+  </script>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      color: #ffffff;
+      background: linear-gradient(180deg, #2d0854 0%, #1c0638 45%, #120426 100%);
+      min-height: 100vh;
+      line-height: 1.55;
+      overflow-x: hidden;
+    }
+    header {
+      border-bottom: 3px solid #120426;
+      background: rgba(45, 8, 84, 0.96);
+      padding: 12px 16px;
+    }
+    .hdr-inner {
+      max-width: 780px;
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      text-decoration: none;
+      color: #ffffff;
+      font-weight: 900;
+      letter-spacing: 0.03em;
+    }
+    .logo-tile {
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
+      border: 2.5px solid #170838;
+      background: #32f58c;
+      color: #170838;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 18px;
+      font-weight: 900;
+      box-shadow: 0 3px 0 #170838;
+    }
+    .brand span.accent { color: #ffe600; }
+    main {
+      max-width: 780px;
+      margin: 0 auto;
+      padding: 24px 16px 48px;
+    }
+    .hero {
+      background: linear-gradient(145deg, #3b158a 0%, #240a57 100%);
+      border: 3px solid #120426;
+      border-radius: 24px;
+      padding: 24px 20px;
+      box-shadow: 0 6px 0 #120426;
+      margin-bottom: 20px;
+    }
+    h1 {
+      margin: 0 0 10px;
+      font-size: clamp(1.65rem, 5vw, 2.3rem);
+      line-height: 1.15;
+      color: #ffe600;
+    }
+    .lead {
+      margin: 0 0 18px;
+      color: #ede9fe;
+      font-size: 1rem;
+    }
+    .cta {
+      display: inline-block;
+      background: #ffe600;
+      color: #170838;
+      font-weight: 900;
+      text-decoration: none;
+      padding: 13px 22px;
+      border-radius: 16px;
+      border: 3px solid #170838;
+      box-shadow: 0 4px 0 #170838;
+      font-size: 1rem;
+    }
+    .cta:hover { filter: brightness(1.06); }
+    .cta-sm {
+      padding: 8px 14px;
+      font-size: 0.85rem;
+      border-radius: 12px;
+      box-shadow: 0 3px 0 #170838;
+      white-space: nowrap;
+    }
+    section.card {
+      background: rgba(255, 255, 255, 0.06);
+      border: 2px solid rgba(255, 255, 255, 0.14);
+      border-radius: 20px;
+      padding: 20px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      margin: 0 0 12px;
+      font-size: 1.25rem;
+      color: #32f58c;
+    }
+    h3 {
+      margin: 14px 0 6px;
+      font-size: 1rem;
+      color: #ffe600;
+    }
+    p, li { color: #e9d5ff; font-size: 0.96rem; }
+    ul { margin: 8px 0 0; padding-left: 20px; }
+    li { margin-bottom: 6px; }
+    .badge {
+      display: inline-block;
+      background: #ff2e93;
+      color: #ffffff;
+      font-weight: 900;
+      font-size: 0.78rem;
+      padding: 2px 8px;
+      border-radius: 6px;
+      vertical-align: middle;
+    }
+    .score-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+      gap: 10px;
+      margin: 12px 0;
+    }
+    .score-box {
+      background: rgba(0, 0, 0, 0.28);
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      border-radius: 14px;
+      padding: 10px;
+      text-align: center;
+    }
+    .score-box strong {
+      display: block;
+      color: #ffe600;
+      font-size: 1.15rem;
+    }
+    .score-box span {
+      font-size: 0.85rem;
+      color: #d8b4fe;
+    }
+    details {
+      background: rgba(0, 0, 0, 0.24);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      border-radius: 12px;
+      padding: 12px 14px;
+      margin-bottom: 10px;
+    }
+    details:last-child { margin-bottom: 0; }
+    summary {
+      cursor: pointer;
+      font-weight: 800;
+      color: #ffffff;
+      font-size: 0.96rem;
+    }
+    details p { margin: 8px 0 0; font-size: 0.92rem; }
+    .bottom-cta {
+      text-align: center;
+      margin-top: 26px;
+    }
+    footer {
+      text-align: center;
+      padding: 18px 16px 32px;
+      color: rgba(233, 213, 255, 0.72);
+      font-size: 0.82rem;
+    }
+    footer a { color: #32f58c; text-decoration: none; }
+  </style>
+</head>
+<body>
+  <header>
+    <div class="hdr-inner">
+      <a href="./" class="brand" aria-label="Play Poggle Party">
+        <span class="logo-tile" aria-hidden="true">P</span>
+        <span>POGGLE <span class="accent">PARTY</span></span>
+      </a>
+      <a href="./" class="cta cta-sm">Play Now →</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="hero">
+      <h1>How to Play Poggle Party</h1>
+      <p class="lead">Poggle Party is a fast, free browser word game with an 84,040-word offline dictionary, Live Play multiplayer rooms, Survival Mode, and a shared Daily Puzzle — no account or download needed.</p>
+      <a href="./" class="cta">Play Poggle Party Now →</a>
+    </div>
+
+    <section class="card">
+      <h2>Game Modes</h2>
+      <ul>
+        <li><strong>Party Mode (Solo or vs. Bots):</strong> Play on 4×4, 5×5, or 6×6 grids with 30s to 180s timers and 3+, 4+, or 5+ minimum word lengths against up to 3 Easy, Med, or Hard bots.</li>
+        <li><strong>Live Play (Online Multiplayer):</strong> Host a public or private room or join by Open Rooms list, 6-character code, share link, or QR scan. Up to 10 players (plus 0–3 optional bots) race on the exact same board with a synced 3-2-1 countdown, live standings, and post-round emoji reactions.</li>
+        <li><strong>Survival Mode:</strong> Start on a 4×4 grid with a 45-second clock (capped at 60s). Every valid word adds bonus time as the board expands four times (Up → Right → Down → Left) to 6×6 with blinking swap warnings.</li>
+        <li><strong>Daily Puzzle:</strong> Everyone gets the same 4×4, 90-second board each day. Track your streak, 7-day history, and official first-try Daily Ranking Top 10.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>Scoring &amp; 2× Unique Bonus</h2>
+      <p>Longer words earn more points — and finding words nobody else spots doubles their value in Party and Live Play rounds:</p>
+      <div class="score-grid">
+        <div class="score-box"><strong>1 pt</strong><span>3 Letters</span></div>
+        <div class="score-box"><strong>2 pts</strong><span>4 Letters</span></div>
+        <div class="score-box"><strong>3 pts</strong><span>5 Letters</span></div>
+        <div class="score-box"><strong>+1 pt</strong><span>Each Extra Letter</span></div>
+      </div>
+      <p><span class="badge">2× UNIQUE BONUS</span> Any valid word that no other player (human or bot) finds during a Party or Live Play round scores double points.</p>
+    </section>
+
+    <section class="card">
+      <h2>Controls &amp; Tips</h2>
+      <ul>
+        <li><strong>Touch / Mouse Swipe:</strong> Drag across adjacent or diagonal tiles and lift your finger to submit. Backtrack to the previous tile to undo.</li>
+        <li><strong>Keyboard:</strong> Type letters directly to highlight a path, press <strong>Enter</strong> to submit, <strong>Space</strong> to rotate the board 90°, and <strong>Esc</strong> to clear.</li>
+        <li><strong>Zero Dead Letters:</strong> Every board is verified so every single tile participates in at least one valid dictionary word.</li>
+        <li><strong>Review Missed Words:</strong> After each round, swipe to <em>Almost</em> and <em>Missed</em> words and tap any word to trace its path on the board.</li>
+      </ul>
+    </section>
+
+    <section class="card">
+      <h2>Frequently Asked Questions</h2>
+      <details open>
+        <summary>How do you play Poggle Party?</summary>
+        <p>Swipe across adjacent or diagonal letter tiles (or type directly on a keyboard) to spell valid English words before the timer runs out. Every board guarantees zero dead letters, so every tile is part of at least one valid word.</p>
+      </details>
+      <details>
+        <summary>How does Live Play online multiplayer work?</summary>
+        <p>Open Live Play from the Party tab to join an open room, enter a 6-character room code, or scan a friend's QR code. Up to 10 human players (plus up to 3 optional bots) compete on the exact same board with a synced 3-2-1 countdown, live leaderboard, and post-round emoji reactions.</p>
+      </details>
+      <details>
+        <summary>How is scoring and the 2× Unique bonus calculated?</summary>
+        <p>Words earn 1 pt for 3 letters, 2 pts for 4 letters, 3 pts for 5 letters, and +1 pt for each additional letter. In Party and Live Play rounds, any valid word that no other player finds scores double points (2× Unique).</p>
+      </details>
+      <details>
+        <summary>What is Survival Mode?</summary>
+        <p>Survival Mode starts you on a 4×4 board with 45 seconds on the clock (capped at 60s). Every word adds bonus time as the board expands four times (Up, Right, Down, Left) up to a 6×6 grid, with blinking warnings before tiles swap.</p>
+      </details>
+      <details>
+        <summary>Is Poggle Party free, offline-friendly, and account-free?</summary>
+        <p>Yes. Poggle Party is completely free in any web browser with no signup required. Party Mode, Survival Mode, and the Daily Puzzle dictionary (84,040 words) work offline once loaded, and you can install it to your home screen as a PWA.</p>
+      </details>
+    </section>
+
+    <div class="bottom-cta">
+      <a href="./" class="cta">Play Poggle Party Now →</a>
+    </div>
+  </main>
+
+  <footer>
+    <p>Poggle Party · Built by Preston Tai · <a href="./">Open Game</a></p>
+  </footer>
+</body>
+</html>

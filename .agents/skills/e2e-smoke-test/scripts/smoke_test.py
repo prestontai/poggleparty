@@ -180,6 +180,24 @@ def run_static_checks(repo_root: Path) -> None:
     assert "Content-Security-Policy" in index_html and "strict-origin-when-cross-origin" in index_html, (
         "index.html must include Content-Security-Policy and strict-origin-when-cross-origin referrer policy"
     )
+    import xml.etree.ElementTree as ET
+    for seo_file in ("robots.txt", "sitemap.xml", "how-to-play.html", "a7c4e91f2b8d40e395f6c1a8d2e4b709.txt"):
+        assert (repo_root / seo_file).is_file(), f"Missing SEO asset: {seo_file}"
+    idx_ld_match = re.search(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', index_html, re.DOTALL)
+    assert idx_ld_match, "index.html missing application/ld+json block"
+    idx_ld = json.loads(idx_ld_match.group(1))
+    assert "VideoGame" in idx_ld.get("@type", []), f"Expected VideoGame in index.html JSON-LD @type, got {idx_ld.get('@type')}"
+    htp_html = (repo_root / "how-to-play.html").read_text(encoding="utf-8")
+    htp_ld_match = re.search(r'<script[^>]+type=["\']application/ld\+json["\'][^>]*>(.*?)</script>', htp_html, re.DOTALL)
+    assert htp_ld_match, "how-to-play.html missing application/ld+json block"
+    htp_ld = json.loads(htp_ld_match.group(1))
+    assert htp_ld.get("@type") == "FAQPage", f"Expected FAQPage in how-to-play.html JSON-LD, got {htp_ld.get('@type')}"
+    sitemap_root = ET.fromstring((repo_root / "sitemap.xml").read_text(encoding="utf-8"))
+    locs = {el.text.strip() for el in sitemap_root.iter() if el.tag.endswith("loc") and el.text}
+    assert "https://prestontai.github.io/poggleparty/" in locs and "https://prestontai.github.io/poggleparty/how-to-play.html" in locs, (
+        f"sitemap.xml missing required URLs, found {locs}"
+    )
+    assert "/how-to-play.html" in sw_text, "sw.js must bypass /how-to-play.html so guide loads cleanly"
     for mp_sym in (
         "initializeFirestore",
         "experimentalAutoDetectLongPolling",

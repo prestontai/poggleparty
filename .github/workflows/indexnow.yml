@@ -1,0 +1,31 @@
+name: IndexNow Ping
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  ping-indexnow:
+    name: Notify IndexNow (Bing, DuckDuckGo, Yahoo)
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    continue-on-error: true
+    steps:
+      - name: Wait for GitHub Pages deploy
+        run: sleep 60
+
+      - name: Submit URLs to IndexNow
+        run: |
+          curl -sS -X POST "https://api.indexnow.org/indexnow" \
+            -H "Content-Type: application/json; charset=utf-8" \
+            -d '{
+              "host": "prestontai.github.io",
+              "key": "a7c4e91f2b8d40e395f6c1a8d2e4b709",
+              "keyLocation": "https://prestontai.github.io/poggleparty/a7c4e91f2b8d40e395f6c1a8d2e4b709.txt",
+              "urlList": [
+                "https://prestontai.github.io/poggleparty/",
+                "https://prestontai.github.io/poggleparty/how-to-play.html"
+              ]
+            }' \
+            -w "\nIndexNow HTTP %{http_code}\n"

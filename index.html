@@ -5,8 +5,9 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>Poggle Party</title>
-  <meta name="description" content="Play Poggle Party — fast word-hunting rounds with friends, Live Play rooms, Survival Mode, and the Daily Puzzle." />
+  <title>Poggle Party — Free Online Word Game, Multiplayer &amp; Daily Puzzle</title>
+  <meta name="description" content="Play Poggle Party free in your browser — fast 4×4, 5×5 &amp; 6×6 word-hunting rounds, Live Play multiplayer rooms up to 10 players, Survival Mode, and the Daily Puzzle." />
+  <meta name="robots" content="index, follow" />
   <meta name="theme-color" content="#62d0ff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
@@ -19,7 +20,7 @@
   <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="Poggle Party" />
   <meta property="og:url" content="https://prestontai.github.io/poggleparty/" />
-  <meta property="og:title" content="Poggle Party" />
+  <meta property="og:title" content="Poggle Party — Free Online Word Game" />
   <meta property="og:description" content="Fast word-hunting rounds with friends — Live Play, Survival &amp; Daily Puzzle." />
   <meta property="og:image" content="https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg" />
   <meta property="og:image:url" content="https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg" />
@@ -31,19 +32,49 @@
   <meta itemprop="image" content="https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg" />
   <link rel="image_src" href="https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg" />
   <meta name="twitter:card" content="summary_large_image" />
-  <meta name="twitter:title" content="Poggle Party" />
+  <meta name="twitter:title" content="Poggle Party — Free Online Word Game" />
   <meta name="twitter:description" content="Fast word-hunting rounds with friends — Live Play, Survival &amp; Daily Puzzle." />
   <meta name="twitter:image" content="https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg" />
   <meta name="twitter:image:alt" content="Poggle Party 4x4 word-hunting board spelling POGGLE, PARTY, and FAST" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": ["VideoGame", "WebApplication"],
+    "name": "Poggle Party",
+    "url": "https://prestontai.github.io/poggleparty/",
+    "image": "https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg",
+    "description": "Play Poggle Party free in your browser — fast 4×4, 5×5 & 6×6 word-hunting rounds, Live Play multiplayer rooms up to 10 players, Survival Mode, and the Daily Puzzle.",
+    "genre": ["Word Game", "Puzzle", "Party Game"],
+    "applicationCategory": "GameApplication",
+    "operatingSystem": "Web, iOS, Android",
+    "inLanguage": "en",
+    "playMode": ["SinglePlayer", "MultiPlayer"],
+    "numberOfPlayers": {
+      "@type": "QuantitativeValue",
+      "minValue": 1,
+      "maxValue": 10
+    },
+    "isAccessibleForFree": true,
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "author": {
+      "@type": "Person",
+      "name": "Preston Tai"
+    }
+  }
+  </script>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./tailwind.css?v=v104" />
+  <link rel="stylesheet" href="./tailwind.css?v=v105" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800;900&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=v104" />
+  <link rel="stylesheet" href="./styles.css?v=v105" />
   <script>
     document.documentElement.classList.add("app-booting");
     setTimeout(function () { document.documentElement.classList.remove("app-booting"); }, 1200);
@@ -69,10 +100,12 @@
   <!-- Top Header -->
   <header id="appHeader" class="sticky top-0 z-30 border-b-[3px] border-[#1e0338] bg-[#2d0854]/95 shadow-lg">
     <div class="mx-auto flex max-w-5xl items-center justify-between px-3 py-2 sm:px-5">
-      <button id="btnLogoHome" class="flex min-h-[38px] items-center gap-2 text-left focus:outline-none group">
-        <span class="font-display flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-[2.5px] border-[#1e0338] bg-[#32f58c] text-base font-black text-[#1e0338] shadow-[0_3px_0_#1e0338] group-hover:scale-105 transition-transform">P</span>
-        <span class="font-display whitespace-nowrap text-base font-bold tracking-wide text-white sm:text-lg">POGGLE <span class="text-[#ffe600]">PARTY</span></span>
-      </button>
+      <h1 class="m-0 leading-none">
+        <button id="btnLogoHome" class="flex min-h-[38px] items-center gap-2 text-left focus:outline-none group">
+          <span aria-hidden="true" class="font-display flex h-8 w-8 shrink-0 items-center justify-center rounded-xl border-[2.5px] border-[#1e0338] bg-[#32f58c] text-base font-black text-[#1e0338] shadow-[0_3px_0_#1e0338] group-hover:scale-105 transition-transform">P</span>
+          <span class="font-display whitespace-nowrap text-base font-bold tracking-wide text-white sm:text-lg">POGGLE <span class="text-[#ffe600]">PARTY</span></span>
+        </button>
+      </h1>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
         <!-- Settings Button (Sound, Voice, Haptics, Theme & Updates) -->
@@ -85,11 +118,17 @@
   </header>
 
   <main class="relative z-10 mx-auto w-full max-w-5xl overflow-x-clip px-2.5 py-2.5 sm:px-5 sm:py-5">
+    <noscript>
+      <div class="mx-auto mb-4 max-w-xl rounded-2xl border-2 border-[#1e0338] bg-[#2d0854] p-4 text-center text-sm text-white">
+        <p class="font-bold text-[#ffe600]">Poggle Party — Free Online Word Game</p>
+        <p class="mt-1">Play fast 4×4, 5×5 &amp; 6×6 word-hunting rounds, Live Play multiplayer rooms up to 10 players, Survival Mode, and the Daily Puzzle. Please enable JavaScript to play, or read the <a href="./how-to-play.html" class="underline text-[#32f58c]">How to Play Guide &amp; FAQ</a>.</p>
+      </div>
+    </noscript>
     <!-- ================= SCREEN 1: LOBBY ================= -->
     <section id="screenLobby" class="mx-auto flex h-full w-full max-w-xl flex-1 min-h-0 flex-col justify-between gap-2.5 overflow-hidden">
       <div class="bp-card lobby-main-card flex flex-1 min-h-0 flex-col justify-between rounded-3xl p-4 sm:p-5 overflow-hidden">
         <div class="flex items-center justify-between gap-2 pb-2">
-          <h1 class="font-display flex items-center gap-2 text-lg font-bold tracking-wide text-white sm:text-2xl leading-none min-w-0 truncate"><span id="lobbySeasonEmoji" class="seasonal-bob hidden shrink-0"></span><span class="truncate">Lobby</span></h1>
+          <h2 class="font-display flex items-center gap-2 text-lg font-bold tracking-wide text-white sm:text-2xl leading-none min-w-0 truncate"><span id="lobbySeasonEmoji" class="seasonal-bob hidden shrink-0"></span><span class="truncate">Lobby</span></h2>
           <button id="btnOpenAvatarPicker" title="Choose Cartoon Avatar" aria-label="Choose Cartoon Avatar" class="shrink-0 group flex items-center gap-1.5 rounded-full border-2 border-[#ffe600]/80 bg-[#2d0854] p-0.5 pr-2.5 shadow-md hover:scale-105 active:scale-95 transition">
             <span id="lobbyAvatarPreview" class="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center overflow-hidden rounded-full bg-[#1e3545]"></span>
             <span id="lobbyAvatarLabel" class="max-w-[76px] truncate text-[11px] font-extrabold text-[#ffe600]">You</span>
@@ -721,6 +760,7 @@
               <button id="btnSendSuggestion" type="button" disabled class="suggestion-send-btn">Send</button>
             </div>
           </div>
+          <div class="pt-1 text-center"><a href="./how-to-play.html" class="text-[11px] font-bold text-purple-200/80 underline decoration-white/30 hover:text-white">Full How-to-Play Guide &amp; FAQ →</a></div>
         </div>
       </div>
     </div>
@@ -842,7 +882,7 @@
             <span class="flex items-center gap-1.5">
               <span>📋</span>
               <span>What's New</span>
-              <span id="settingsVersionBadge" class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#ffe600]">v104</span>
+              <span id="settingsVersionBadge" class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#ffe600]">v105</span>
               <span id="patchNotesNewBadge" class="hidden rounded-md bg-[#32f58c] px-1.5 py-0.5 text-[9px] font-black uppercase text-[#170838]">NEW</span>
             </span>
             <span id="patchNotesChev" class="text-[11px] opacity-80 transition-transform duration-200">▾</span>
@@ -1031,16 +1071,16 @@
       </div>
     </div>
 
-  <script src="./data.js?v=v104"></script>
-  <script src="./audio.js?v=v104"></script>
-  <script src="./avatars.js?v=v104"></script>
-  <script src="./qr.js?v=v104"></script>
-  <script src="./engine.js?v=v104"></script>
-  <script src="./storage.js?v=v104"></script>
-  <script src="./themes.js?v=v104"></script>
-  <script src="./live-room.js?v=v104"></script>
-  <script src="./scoreboard.js?v=v104"></script>
-  <script src="./app.js?v=v104"></script>
-  <script type="module" src="./multiplayer.js?v=v104"></script>
+  <script src="./data.js?v=v105"></script>
+  <script src="./audio.js?v=v105"></script>
+  <script src="./avatars.js?v=v105"></script>
+  <script src="./qr.js?v=v105"></script>
+  <script src="./engine.js?v=v105"></script>
+  <script src="./storage.js?v=v105"></script>
+  <script src="./themes.js?v=v105"></script>
+  <script src="./live-room.js?v=v105"></script>
+  <script src="./scoreboard.js?v=v105"></script>
+  <script src="./app.js?v=v105"></script>
+  <script type="module" src="./multiplayer.js?v=v105"></script>
 </body>
 </html>

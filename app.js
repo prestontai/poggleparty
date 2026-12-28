@@ -2854,10 +2854,19 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v104";
+    const APP_VERSION = "v105";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v105",
+        date: "Dec 27, 2026",
+        title: "Searchability & How-to-Play Guide",
+        items: [
+          "Added SEO metadata, structured game schema, sitemap.xml, robots.txt, and IndexNow automation with zero gameplay or visual changes",
+          "Added a standalone How-to-Play & FAQ guide linked quietly at the bottom of the Help modal"
+        ]
+      },
       {
         version: "v104",
         date: "Dec 27, 2026",
