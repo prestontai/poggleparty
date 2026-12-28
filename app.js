@@ -2218,7 +2218,7 @@
 
     const initSuggestionBox = (() => {
       const SUGGESTION_MAX_CHARS = 150;
-      const SUGGESTION_COOLDOWN_MS = 15000;
+      const SUGGESTION_COOLDOWN_MS = 60000;
       const input = document.getElementById("suggestionInput");
       const counter = document.getElementById("suggestionCharCount");
       const statusEl = document.getElementById("suggestionStatus");
@@ -2854,10 +2854,20 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v103";
+    const APP_VERSION = "v104";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v104",
+        date: "Dec 27, 2026",
+        title: "Security Hardening & Quota Protection",
+        items: [
+          "Locked down the Firebase web API key to allowed origins and required services only, and added a Content Security Policy and strict referrer policy",
+          "Added a server-enforced 60-second cooldown on the Suggestion Box and tightened Daily Puzzle score bounds",
+          "Cut Daily Ranking database reads dramatically by loading Top 50 with profile lookups only for the Top 10 and you, plus longer client caches"
+        ]
+      },
       {
         version: "v103",
         date: "Dec 26, 2026",

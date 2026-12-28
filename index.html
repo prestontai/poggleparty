@@ -3,6 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="referrer" content="strict-origin-when-cross-origin" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
   <title>Poggle Party</title>
   <meta name="description" content="Play Poggle Party — fast word-hunting rounds with friends, Live Play rooms, Survival Mode, and the Daily Puzzle." />
   <meta name="theme-color" content="#62d0ff" />
@@ -34,14 +36,14 @@
   <meta name="twitter:image" content="https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg" />
   <meta name="twitter:image:alt" content="Poggle Party 4x4 word-hunting board spelling POGGLE, PARTY, and FAST" />
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./tailwind.css?v=v103" />
+  <link rel="stylesheet" href="./tailwind.css?v=v104" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800;900&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=v103" />
+  <link rel="stylesheet" href="./styles.css?v=v104" />
   <script>
     document.documentElement.classList.add("app-booting");
     setTimeout(function () { document.documentElement.classList.remove("app-booting"); }, 1200);
@@ -840,7 +842,7 @@
             <span class="flex items-center gap-1.5">
               <span>📋</span>
               <span>What's New</span>
-              <span id="settingsVersionBadge" class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#ffe600]">v103</span>
+              <span id="settingsVersionBadge" class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#ffe600]">v104</span>
               <span id="patchNotesNewBadge" class="hidden rounded-md bg-[#32f58c] px-1.5 py-0.5 text-[9px] font-black uppercase text-[#170838]">NEW</span>
             </span>
             <span id="patchNotesChev" class="text-[11px] opacity-80 transition-transform duration-200">▾</span>
@@ -1029,16 +1031,16 @@
       </div>
     </div>
 
-  <script src="./data.js?v=v103"></script>
-  <script src="./audio.js?v=v103"></script>
-  <script src="./avatars.js?v=v103"></script>
-  <script src="./qr.js?v=v103"></script>
-  <script src="./engine.js?v=v103"></script>
-  <script src="./storage.js?v=v103"></script>
-  <script src="./themes.js?v=v103"></script>
-  <script src="./live-room.js?v=v103"></script>
-  <script src="./scoreboard.js?v=v103"></script>
-  <script src="./app.js?v=v103"></script>
-  <script type="module" src="./multiplayer.js?v=v103"></script>
+  <script src="./data.js?v=v104"></script>
+  <script src="./audio.js?v=v104"></script>
+  <script src="./avatars.js?v=v104"></script>
+  <script src="./qr.js?v=v104"></script>
+  <script src="./engine.js?v=v104"></script>
+  <script src="./storage.js?v=v104"></script>
+  <script src="./themes.js?v=v104"></script>
+  <script src="./live-room.js?v=v104"></script>
+  <script src="./scoreboard.js?v=v104"></script>
+  <script src="./app.js?v=v104"></script>
+  <script type="module" src="./multiplayer.js?v=v104"></script>
 </body>
 </html>

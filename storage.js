@@ -1312,9 +1312,9 @@ const DailyLeaderboardUI = (() => {
 
   function getCacheTtlMs(dateKey) {
     const today = getDateKeyForTab("today");
-    if (dateKey === today) return 30000;
-    if (dateKey === DailyStore.getYesterdayDateKey()) return 60000;
-    return 300000;
+    if (dateKey === today) return 60000;
+    if (dateKey === DailyStore.getYesterdayDateKey()) return 300000;
+    return 1800000;
   }
 
   function formatModalDateHeading(dateKey) {
@@ -1519,7 +1519,7 @@ const DailyLeaderboardUI = (() => {
         if (submitFirst && dk === getDateKeyForTab("today")) {
           await ensureTodaySubmitted(dk);
         }
-        const res = await window.LiveParty.fetchDailyLeaderboard(dk, 100);
+        const res = await window.LiveParty.fetchDailyLeaderboard(dk, 50);
         if (res && res.ok) {
           cache.set(dk, { ts: Date.now(), res });
           if (res.myRank > 0) {

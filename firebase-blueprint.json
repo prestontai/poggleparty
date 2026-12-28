@@ -300,21 +300,21 @@
         },
         "score": {
           "type": "integer",
-          "description": "Official first-attempt score (0-6400, <= wordCount * 16, <= wordCount * (longest.length - 2) and >= wordCount when wordCount > 0, immutable)",
+          "description": "Official first-attempt score (0-800, <= wordCount * 8, <= wordCount * (longest.length - 2) and >= wordCount when wordCount > 0, immutable)",
           "minimum": 0,
-          "maximum": 6400
+          "maximum": 800
         },
         "wordCount": {
           "type": "integer",
-          "description": "Official first-attempt word count (0-400, immutable)",
+          "description": "Official first-attempt word count (0-200, immutable)",
           "minimum": 0,
-          "maximum": 400
+          "maximum": 200
         },
         "longest": {
           "type": "string",
-          "description": "Longest valid lowercase ASCII word found (0-24 chars; empty when wordCount == 0, >= 3 chars when > 0, immutable)",
-          "maxLength": 24,
-          "pattern": "^[a-z]{0,24}$"
+          "description": "Longest valid lowercase ASCII word found (0-18 chars; empty when wordCount == 0, >= 3 chars when > 0, immutable)",
+          "maxLength": 18,
+          "pattern": "^[a-z]{0,18}$"
         },
         "createdAt": {
           "type": "string",
@@ -518,6 +518,28 @@
         "status",
         "createdAt"
       ]
+    },
+    "SuggestionThrottle": {
+      "title": "Suggestion Rate-Limit State",
+      "description": "Private owner-only per-UID timestamp enforcing a 60-second server-side cooldown between /suggestions creates.",
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "uid": {
+          "type": "string",
+          "description": "Authenticated player UID matching document ID (immutable)",
+          "minLength": 1,
+          "maxLength": 128
+        },
+        "lastSentAt": {
+          "type": "string",
+          "description": "Firestore server timestamp of last suggestion submission (equals request.time; updates require >= 60s elapsed; stored natively as Timestamp)"
+        }
+      },
+      "required": [
+        "uid",
+        "lastSentAt"
+      ]
     }
   },
   "firestore": {
@@ -549,9 +571,13 @@
       "schema": "PartyPrefs",
       "description": "Private owner-only single-player Party preferences (owner get, no list, owner create/update with immutable uid and strict enums, no delete)"
     },
+    "/suggestionThrottle/{playerUid}": {
+      "schema": "SuggestionThrottle",
+      "description": "Private owner-only per-UID rate-limit doc enforcing a 60s server-side cooldown on /suggestions creates (owner get, no list, owner create/update with lastSentAt == request.time and >= 60s elapsed on update, no delete)"
+    },
     "/suggestions/{suggestionId}": {
       "schema": "Suggestion",
-      "description": "Write-only drop box for player suggestions (authenticated create with 1..150 char text, status == 'new', and createdAt == request.time; no client get/list/update/delete; admin-only triage status updates via Firestore REST/Console)"
+      "description": "Write-only drop box for player suggestions (authenticated create with 1..150 char text, status == 'new', createdAt == request.time, and atomic coupling to /suggestionThrottle/{uid}.lastSentAt == request.time; no client get/list/update/delete; admin-only triage status updates via Firestore REST/Console)"
     }
   }
 }

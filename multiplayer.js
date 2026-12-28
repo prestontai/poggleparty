@@ -1187,7 +1187,7 @@ function getLocalAvatarProfile() {
   return { name: "You", avatarId: "shiba_pup" };
 }
 
-const PROFILE_CACHE_TTL_MS = 3 * 60 * 1000;
+const PROFILE_CACHE_TTL_MS = 10 * 60 * 1000;
 const profileCache = new Map(); // uid -> { name, avatarId, ts }
 
 async function upsertMyProfile(profile = {}) {
@@ -1837,13 +1837,13 @@ async function submitDailyScore({ dateKey, score, wordCount, longest, name, avat
   const uid = auth.currentUser.uid;
   const safeName = sanitizeName(name);
   const safeAvatarId = sanitizeAvatarId(avatarId);
-  const safeWordCount = clampInt(wordCount, 0, 400, 0);
-  const rawLongest = String(longest || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 24);
+  const safeWordCount = clampInt(wordCount, 0, 200, 0);
+  const rawLongest = String(longest || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 18);
   let safeScore = 0;
   let safeLongest = "";
   if (safeWordCount > 0) {
     safeLongest = rawLongest.length >= 3 ? rawLongest : "word";
-    const maxPts = Math.min(6400, safeWordCount * 16, safeWordCount * Math.max(1, safeLongest.length - 2));
+    const maxPts = Math.min(800, safeWordCount * 8, safeWordCount * Math.max(1, safeLongest.length - 2));
     safeScore = clampInt(score, safeWordCount, maxPts, safeWordCount);
   }
 
@@ -1868,7 +1868,7 @@ async function submitDailyScore({ dateKey, score, wordCount, longest, name, avat
   }
 }
 
-async function fetchDailyLeaderboard(dateKey, maxEntries = 100) {
+async function fetchDailyLeaderboard(dateKey, maxEntries = 50) {
   const dk = String(dateKey || "").trim();
   if (!isValidDateKey(dk)) {
     return dailyLbError("Invalid daily date key.");
@@ -1878,7 +1878,8 @@ async function fetchDailyLeaderboard(dateKey, maxEntries = 100) {
     return dailyLbError(session.message || "Daily rankings unavailable offline.");
   }
   try {
-    const cap = clampInt(maxEntries, 1, 100, 100);
+    const cap = clampInt(maxEntries, 1, 100, 50);
+    const myUid = auth.currentUser.uid;
     const q = query(collection(db, "dailyScores", dk, "entries"), orderBy("score", "desc"), limit(cap));
     const snap = await getDocs(q);
     const rawList = [];
@@ -1896,18 +1897,43 @@ async function fetchDailyLeaderboard(dateKey, maxEntries = 100) {
         createdAtMs
       });
     });
-    const profileMap = await fetchProfilesByUids(rawList.map((e) => e.uid));
-    const resolved = resolveDailyEntriesWithProfiles(rawList, profileMap);
-    const myUid = auth.currentUser.uid;
-    const ranked = rankDailyEntries(resolved, myUid);
+    const preRanked = rankDailyEntries(rawList, myUid);
+    let myFallbackEntry = null;
+    if (!preRanked.myEntry && myUid) {
+      const mySnap = await getDoc(doc(db, "dailyScores", dk, "entries", myUid)).catch(() => null);
+      if (mySnap && mySnap.exists()) {
+        const data = mySnap.data() || {};
+        myFallbackEntry = {
+          uid: typeof data.uid === "string" && data.uid ? data.uid : myUid,
+          dateKey: typeof data.dateKey === "string" ? data.dateKey : dk,
+          score: Number(data.score) || 0,
+          wordCount: Number(data.wordCount) || 0,
+          longest: typeof data.longest === "string" ? data.longest : "",
+          createdAtMs: (data.createdAt && typeof data.createdAt.toMillis === "function") ? data.createdAt.toMillis() : 0,
+          rank: 0
+        };
+      }
+    }
+    const profileUids = [];
+    preRanked.entries.slice(0, 10).forEach((e) => {
+      if (e && e.uid) profileUids.push(e.uid);
+    });
+    if (myUid && !profileUids.includes(myUid) && (preRanked.myEntry || myFallbackEntry)) {
+      profileUids.push(myUid);
+    }
+    const profileMap = await fetchProfilesByUids(profileUids);
+    const resolved = resolveDailyEntriesWithProfiles(preRanked.entries, profileMap);
+    const myEntry = preRanked.myEntry
+      ? (resolved.find((e) => e.uid === myUid) || null)
+      : (myFallbackEntry ? (resolveDailyEntriesWithProfiles([myFallbackEntry], profileMap)[0] || null) : null);
     return {
       ok: true,
       dateKey: dk,
-      entries: ranked.entries,
-      total: ranked.entries.length,
+      entries: resolved,
+      total: resolved.length,
       myUid,
-      myRank: ranked.myRank,
-      myEntry: ranked.myEntry
+      myRank: preRanked.myRank,
+      myEntry
     };
   } catch (_) {
     return dailyLbError("Could not load Daily Ranking right now.");
@@ -2298,7 +2324,12 @@ async function submitSuggestion({ text, name, appVersion } = {}) {
   const rawVer = String(appVersion || "").trim();
   const safeVer = /^v\d{1,5}$/.test(rawVer) ? rawVer : "v0";
   try {
-    await setDoc(doc(collection(db, "suggestions")), {
+    const batch = writeBatch(db);
+    batch.set(doc(db, "suggestionThrottle", session.uid), {
+      uid: session.uid,
+      lastSentAt: serverTimestamp()
+    });
+    batch.set(doc(collection(db, "suggestions")), {
       uid: session.uid,
       name: safeName,
       text: cleanText,
@@ -2306,8 +2337,12 @@ async function submitSuggestion({ text, name, appVersion } = {}) {
       status: "new",
       createdAt: serverTimestamp()
     });
+    await batch.commit();
     return { ok: true, uid: session.uid };
-  } catch (_) {
+  } catch (err) {
+    if (err && err.code === "permission-denied") {
+      return { ok: false, message: "Please wait a minute before sending another suggestion." };
+    }
     return { ok: false, message: "Couldn't send right now — please try again." };
   }
 }

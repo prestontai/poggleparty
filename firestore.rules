@@ -63,9 +63,9 @@ rules_version = '2';
 // Fields (6 total, immutable, PII-free):
 //   - uid: string (required, immutable, matches document ID, 1-128 chars)
 //   - dateKey: string (required, immutable, valid calendar YYYY-MM-DD in 2020-2099 incl. leap years; create within -48h/+24h UTC of request.time)
-//   - score: int (required, immutable, 0-6400, <= wordCount * 16, <= wordCount * (longest.size() - 2); >= wordCount when wordCount > 0)
-//   - wordCount: int (required, immutable, 0-400)
-//   - longest: string (required, immutable, ^[a-z]{0,24}$; '' when wordCount == 0, >= 3 chars when > 0)
+//   - score: int (required, immutable, 0-800, <= wordCount * 8, <= wordCount * (longest.size() - 2); >= wordCount when wordCount > 0)
+//   - wordCount: int (required, immutable, 0-200)
+//   - longest: string (required, immutable, ^[a-z]{0,18}$; '' when wordCount == 0, >= 3 chars when > 0)
 //   - createdAt: timestamp (required, immutable, equals request.time on create)
 //
 // Collection: saves
@@ -89,6 +89,12 @@ rules_version = '2';
 //   - botSkill: string (required, enum: 'casual' | 'sharp' | 'pro')
 //   - updatedAt: timestamp (required, equals request.time on create/update)
 //
+// Collection: suggestionThrottle
+// Document ID: {playerUid} — per-UID server-enforced 60s cooldown state for /suggestions (owner-only)
+// Fields (2 total, PII-free):
+//   - uid: string (required, immutable, matches document ID, 1-128 chars)
+//   - lastSentAt: timestamp (required, equals request.time on create/update; update requires >= 60s elapsed)
+//
 // Collection: suggestions
 // Document ID: {suggestionId} — auto-ID write-only player feedback drop box
 // Fields (6 client-writable fields, PII-free; admin-only triage updates via REST/Console):
@@ -97,14 +103,14 @@ rules_version = '2';
 //   - text: string (required, 1-150 chars, non-blank)
 //   - appVersion: string (required, ^v[0-9]{1,5}$)
 //   - status: string (required, must equal 'new' on client create; admin updates to triaged/planned/in_progress/done/wont_do)
-//   - createdAt: timestamp (required, equals request.time on create)
+//   - createdAt: timestamp (required, equals request.time on create; atomically coupled to /suggestionThrottle/{uid}.lastSentAt)
 //
 // Security note (Live Play & Daily Top 100 — client-direct Firestore, no server-side adjudication):
 //   Because Live Play and Daily Rankings use client-direct Firestore with no
 //   Cloud Functions / Admin SDK, board-path legality, dictionary membership, and
 //   liveScore / daily score calculation remain client-trusted (live in-game
 //   roster scores can be inflated up to liveWordCount * 24; daily scores up to
-//   wordCount * (longest.size() - 2), wordCount * 16, and capped at 6400;
+//   wordCount * (longest.size() - 2), wordCount * 8, and capped at 800;
 //   playing -> finished and playing -> lobby require >= 2s elapsed, while
 //   finished -> lobby is immediate so hosts can return to the lobby cleanly).
 //   Sealing plaintext wordsCsv in /submissions/{playerUid} blocks word-sniping
@@ -185,9 +191,16 @@ rules_version = '2';
 //   - update: Owner only, valid 7-field schema, uid immutable, updatedAt == request.time
 //   - delete: Denied (false)
 //
+// /suggestionThrottle/{playerUid}
+//   - get:    Owner only (isOwner(playerUid))
+//   - list:   Denied (false)
+//   - create: Owner only, valid 2-field schema, lastSentAt == request.time
+//   - update: Owner only, valid 2-field schema, uid immutable, lastSentAt == request.time, >= 60s elapsed
+//   - delete: Denied (false)
+//
 // /suggestions/{suggestionId}
 //   - get/list:      Denied (false — admin-only read via console/REST)
-//   - create:        Authenticated, valid 6-field schema (uid == request.auth.uid, name, text 1..150 chars non-blank, appVersion, status == 'new'), createdAt == request.time
+//   - create:        Authenticated, valid 6-field schema (uid == request.auth.uid, name, text 1..150 chars non-blank, appVersion, status == 'new'), createdAt == request.time, atomically coupled to /suggestionThrottle/{uid}.lastSentAt == request.time
 //   - update/delete: Denied (false)
 //
 // Default: Deny all other paths.
@@ -270,12 +283,12 @@ service cloud.firestore {
         && data.uid == playerUid
         && data.uid.size() >= 1 && data.uid.size() <= 128
         && data.wordCount is int
-        && data.wordCount >= 0 && data.wordCount <= 400
+        && data.wordCount >= 0 && data.wordCount <= 200
         && data.score is int
-        && data.score >= 0 && data.score <= 6400
-        && data.score <= data.wordCount * 16
+        && data.score >= 0 && data.score <= 800
+        && data.score <= data.wordCount * 8
         && data.longest is string
-        && data.longest.matches('^[a-z]{0,24}$')
+        && data.longest.matches('^[a-z]{0,18}$')
         && (
           (data.wordCount == 0 && data.score == 0 && data.longest == '')
           || (
@@ -351,6 +364,15 @@ service cloud.firestore {
         && data.status is string
         && data.status == 'new'
         && data.createdAt is timestamp;
+    }
+
+    function isValidSuggestionThrottle(data, playerUid) {
+      return data.keys().hasAll(['uid', 'lastSentAt'])
+        && data.keys().hasOnly(['uid', 'lastSentAt'])
+        && data.uid is string
+        && data.uid == playerUid
+        && data.uid.size() >= 1 && data.uid.size() <= 128
+        && data.lastSentAt is timestamp;
     }
 
     function isValidPartyPrefs(data, playerUid) {
@@ -922,12 +944,31 @@ service cloud.firestore {
       allow delete: if false;
     }
 
+    match /suggestionThrottle/{playerUid} {
+      allow get: if isOwner(playerUid);
+      allow list: if false;
+
+      allow create: if isOwner(playerUid)
+        && isValidSuggestionThrottle(request.resource.data, playerUid)
+        && request.resource.data.lastSentAt == request.time;
+
+      allow update: if isOwner(playerUid)
+        && isValidSuggestionThrottle(request.resource.data, playerUid)
+        && areImmutableFieldsUnchanged(['uid'])
+        && request.resource.data.lastSentAt == request.time
+        && request.time >= resource.data.lastSentAt + duration.value(60, 's');
+
+      allow delete: if false;
+    }
+
     match /suggestions/{suggestionId} {
       allow get, list: if false;
 
       allow create: if isAuthenticated()
         && isValidSuggestion(request.resource.data, request.auth.uid)
-        && request.resource.data.createdAt == request.time;
+        && request.resource.data.createdAt == request.time
+        && existsAfter(/databases/$(database)/documents/suggestionThrottle/$(request.auth.uid))
+        && getAfter(/databases/$(database)/documents/suggestionThrottle/$(request.auth.uid)).data.lastSentAt == request.time;
 
       allow update, delete: if false;
     }

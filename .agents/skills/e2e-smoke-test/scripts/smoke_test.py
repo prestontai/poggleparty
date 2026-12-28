@@ -168,6 +168,18 @@ def run_static_checks(repo_root: Path) -> None:
     assert "fetchPartyPrefs" in mp_text and "savePartyPrefs" in mp_text, (
         "multiplayer.js must implement fetchPartyPrefs and savePartyPrefs"
     )
+    assert "match /suggestionThrottle/{playerUid}" in rules_text and "duration.value(60, 's')" in rules_text, (
+        "firestore.rules must enforce a 60s server-side /suggestionThrottle/{playerUid} cooldown"
+    )
+    assert "data.score <= 800" in rules_text and "data.wordCount <= 200" in rules_text, (
+        "firestore.rules must enforce tightened Daily score/word caps (score <= 800, wordCount <= 200)"
+    )
+    assert "suggestionThrottle" in mp_text and "writeBatch(db)" in mp_text, (
+        "multiplayer.js must couple suggestionThrottle and suggestions via writeBatch(db)"
+    )
+    assert "Content-Security-Policy" in index_html and "strict-origin-when-cross-origin" in index_html, (
+        "index.html must include Content-Security-Policy and strict-origin-when-cross-origin referrer policy"
+    )
     for mp_sym in (
         "initializeFirestore",
         "experimentalAutoDetectLongPolling",
