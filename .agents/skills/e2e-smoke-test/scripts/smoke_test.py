@@ -208,6 +208,8 @@ def run_static_checks(repo_root: Path) -> None:
         "withRoomTimeout",
         "getLastStreamSnapAt",
         "getLastStartError",
+        "includeMetadataChanges",
+        "isStartedRoundAdoptable",
         "needs-finish",
     ):
         assert mp_sym in mp_text, f"multiplayer.js missing room reliability symbol '{mp_sym}'"
@@ -2710,15 +2712,61 @@ def run_e2e_checks(base_url: str) -> None:
                     const swipingAfter = State.isSwiping;
                     clearTimers();
                     showScreen("lobby");
+                    const baseNow = 1766900000000;
+                    const mkRoom = (over) => ({
+                      status: "playing",
+                      boardNum: 2,
+                      hostUid: "h1",
+                      roundSeed: "ABCD12|2|deadbeef",
+                      timerSec: 90,
+                      roundStartAt: { toMillis: () => baseNow - 5000 },
+                      ...over
+                    });
+                    const adoptOk = typeof window.LiveParty.isStartedRoundAdoptable === "function"
+                      && window.LiveParty.isStartedRoundAdoptable(mkRoom({ boardNum: 1 }), 1, "h1", null, baseNow) === false
+                      && window.LiveParty.isStartedRoundAdoptable(mkRoom({ roundStartAt: { toMillis: () => baseNow - 40000 } }), 1, "h1", new Set(["ABCD12|2|deadbeef"]), baseNow) === true
+                      && window.LiveParty.isStartedRoundAdoptable(mkRoom({ roundStartAt: { toMillis: () => baseNow - 31200 }, timerSec: 30 }), 1, "h1", new Set(["ABCD12|2|deadbeef"]), baseNow) === true
+                      && window.LiveParty.isStartedRoundAdoptable(mkRoom({ roundStartAt: { toMillis: () => baseNow - 31200 }, timerSec: 30, roundSeed: "ABCD12|1|prevseed" }), 1, "h1", null, baseNow) === false
+                      && window.LiveParty.isStartedRoundAdoptable(mkRoom({ roundStartAt: { toMillis: () => baseNow - 120000 } }), 1, "h1", new Set(["ABCD12|2|deadbeef"]), baseNow) === false
+                      && window.LiveParty.isStartedRoundAdoptable(mkRoom({ roundSeed: "ABCD12|1|prevseed" }), 1, "h1", null, baseNow) === true
+                      && window.LiveParty.isStartedRoundAdoptable(mkRoom({ hostUid: "other" }), 1, "h1", null, baseNow) === false
+                      && window.LiveParty.isStartedRoundAdoptable(mkRoom({ roundStartAt: { toMillis: () => baseNow - 95000 } }), 1, "h1", null, baseNow) === false
+                      && window.LiveParty.isStartedRoundAdoptable(mkRoom({ status: "finished" }), 1, "h1", null, baseNow) === false;
+
+                    // Verify syncLiveRoundClock(overrideRevealAtMs) updates liveRevealAtMs and liveRoundEndMs in place
+                    startRound(false, {
+                      roomCode: "CLKFIX",
+                      boardNum: 2,
+                      roundSeed: "clk_test",
+                      gridSize: 4,
+                      minLen: 3,
+                      timerSec: 90,
+                      botCount: 0,
+                      botSkill: "sharp",
+                      isHost: true,
+                      revealAtMs: window.LiveParty.getServerNowMs() - 4000
+                    });
+                    const prevReveal = State.liveRevealAtMs;
+                    const targetReveal = prevReveal - 2000;
+                    const syncClockRes = syncLiveRoundClock(targetReveal);
+                    const clockOverrideOk = syncClockRes === true
+                      && State.liveRevealAtMs === targetReveal
+                      && State.liveRoundEndMs === targetReveal + 90000;
+                    clearTimers();
+                    State.isLiveRound = false;
+                    showScreen("lobby");
+
                     return {
-                      ok: apisOk && resumeOk && toastOk && noopOk && locked && foundAfter === 0 && !swipingAfter,
+                      ok: apisOk && resumeOk && toastOk && noopOk && locked && foundAfter === 0 && !swipingAfter && adoptOk && clockOverrideOk,
                       apisOk,
                       resumeOk,
                       toastOk,
                       noopOk,
                       locked,
                       foundAfter,
-                      swipingAfter
+                      swipingAfter,
+                      adoptOk,
+                      clockOverrideOk
                     };
                   } catch (e) {
                     clearTimers();
@@ -2727,7 +2775,128 @@ def run_e2e_checks(base_url: str) -> None:
                   }
                 }"""
             )
-            assert sync_fixes_ok.get("ok"), f"Live Play sync / post-round swipe lock check failed: {sync_fixes_ok}"
+            assert sync_fixes_ok.get("ok"), f"Live Play sync / post-round swipe lock / adoption check failed: {sync_fixes_ok}"
+
+            # Isolated context check: hostStartRound suppresses false error toast when Round 2 commits despite startRound returning false
+            ctx_h = browser.new_context(viewport={"width": 390, "height": 844})
+            ctx_h.route(
+                re.compile(r"^https?://fonts\.(googleapis|gstatic)\.com/"),
+                lambda route: route.fulfill(status=200, content_type="text/css", body=""),
+            )
+            ctx_h.route(
+                re.compile(r"^https?://(firestore|identitytoolkit|securetoken)\.googleapis\.com/"),
+                lambda route: route.abort(),
+            )
+            ctx_h.add_init_script(
+                """(() => {
+                  let _lp = undefined;
+                  window.__lpSubscribers = [];
+                  Object.defineProperty(window, "LiveParty", {
+                    configurable: true,
+                    get() { return _lp; },
+                    set(val) {
+                      if (val && typeof val.subscribe === "function") {
+                        const origSub = val.subscribe;
+                        val.subscribe = (fn) => {
+                          window.__lpSubscribers.push(fn);
+                          return origSub(fn);
+                        };
+                      }
+                      _lp = val;
+                    }
+                  });
+                })();"""
+            )
+            page_h = ctx_h.new_page()
+            page_h.set_default_timeout(10000)
+            page_h.on("pageerror", lambda err: page_errors.append(f"[HostGuard] {err}"))
+            try:
+                page_h.goto(base_url, wait_until="domcontentloaded")
+                wait_for_app_ready(page_h)
+                page_h.wait_for_function(
+                    "() => window.__lpSubscribers.length > 0 && typeof window.LiveParty !== 'undefined'",
+                    timeout=15000,
+                )
+                host_guard_res = page_h.evaluate(
+                    """async () => {
+                      const notify = window.__lpSubscribers[window.__lpSubscribers.length - 1];
+                      const origStart = window.LiveParty.startRound;
+                      const origErr = window.LiveParty.getLastStartError;
+                      const origToast = showUpdateToast;
+                      const toasts = [];
+                      const mkState = (boardNum, status) => ({
+                        ready: true,
+                        initError: null,
+                        authError: "",
+                        user: { uid: "host1" },
+                        roomCode: "ADOPT1",
+                        room: {
+                          roomCode: "ADOPT1",
+                          hostUid: "host1",
+                          memberIds: ["host1", "guest1"],
+                          status,
+                          boardNum,
+                          roundSeed: "ADOPT1|" + boardNum + "|abcd1234",
+                          roundStartAt: { toMillis: () => Date.now() - 1000 },
+                          finishedAt: { toMillis: () => Date.now() - 5000 },
+                          gridSize: 4,
+                          minLen: 3,
+                          timerSec: 90,
+                          botCount: 0,
+                          botSkill: "sharp"
+                        },
+                        players: [
+                          { uid: "host1", name: "Host", avatarId: "shiba_pup", roundNum: 1, liveScore: 10, liveWordCount: 5, submittedRound: 1, hasSubmissionDoc: true, words: [] },
+                          { uid: "guest1", name: "Guest", avatarId: "panda", roundNum: 1, liveScore: 8, liveWordCount: 4, submittedRound: 1, hasSubmissionDoc: true, words: [] }
+                        ],
+                        clockOffsetMs: 0,
+                        lastError: "",
+                        isHost: true
+                      });
+                      try {
+                        showUpdateToast = (msg, isErr) => { toasts.push({ msg, isErr: !!isErr }); };
+                        window.LiveParty.getLastStartError = () => "deadline-exceeded";
+                        notify(mkState(1, "finished"));
+                        State.screen = "scoreboard";
+                        State.isLiveRound = true;
+                        State.liveRoomCode = "ADOPT1";
+                        State.liveRoundNum = 1;
+
+                        // Case 1: Round 2 actually started despite startRound returning false -> NO error toast
+                        window.LiveParty.startRound = async () => {
+                          notify(mkState(2, "playing"));
+                          return false;
+                        };
+                        await LiveRoomController.hostStartRound(false);
+                        const case1Toasts = toasts.length;
+                        const case1InGame = State.screen === "game" && State.liveRoundNum === 2;
+
+                        // Case 2: Round did NOT advance -> error toast IS shown
+                        toasts.length = 0;
+                        State.screen = "scoreboard";
+                        State.liveRoundNum = 2;
+                        notify(mkState(2, "finished"));
+                        window.LiveParty.startRound = async () => false;
+                        await LiveRoomController.hostStartRound(false);
+                        const case2Toasts = toasts.length;
+                        const case2HasTimeout = toasts.some(t => t.isErr && t.msg.includes("timed out"));
+
+                        clearTimers();
+                        return {
+                          ok: case1Toasts === 0 && case1InGame && case2Toasts === 1 && case2HasTimeout,
+                          case1Toasts, case1InGame, case2Toasts, case2HasTimeout, toasts
+                        };
+                      } finally {
+                        clearTimers();
+                        window.LiveParty.startRound = origStart;
+                        window.LiveParty.getLastStartError = origErr;
+                        showUpdateToast = origToast;
+                      }
+                    }"""
+                )
+                assert host_guard_res.get("ok"), f"hostStartRound false-toast guard check failed: {host_guard_res}"
+            finally:
+                ctx_h.close()
             live_mode_ok = page.evaluate(
                 """() => {
                   const origInRoom = LiveRoomController.isInRoom;

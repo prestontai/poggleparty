@@ -119,12 +119,14 @@ let lastPlayersStreamSnapAt = 0;
 let lastStreamReattachAt = 0;
 let lastStartError = "";
 const STREAM_STALE_REATTACH_MS = 12000;
-const STREAM_QUIET_REATTACH_MS = 45000;
+const STREAM_QUIET_REATTACH_MS = 90000;
 let roomRefreshInFlight = null;
 let roomRefreshNeedsForceReattach = false;
 let networkRecoveryInFlight = null;
 let lastNetworkRecoveryAt = 0;
 let roomRetryTimer = null;
+let activeRoomWrites = 0;
+let startRoundInFlight = null;
 const listeners = new Set();
 
 function withRoomTimeout(promise, ms = 12000, code = "deadline-exceeded") {
@@ -173,7 +175,7 @@ function recoverFirestoreConnection({ forceTokenRefresh = false } = {}) {
         try {
           await withRoomTimeout(disableNetwork(db), 3000).catch(() => {});
         } finally {
-          await withRoomTimeout(enableNetwork(db), 3000).catch(() => {});
+          await withRoomTimeout(enableNetwork(db), 5000).catch(() => {});
         }
       }
       lastNetworkRecoveryAt = Date.now();
@@ -538,6 +540,7 @@ function attachRoomListeners(roomCode, { preserveClockSync = false, preserveData
 
   unsubRoom = onSnapshot(
     roomRef,
+    { includeMetadataChanges: true },
     (snap) => {
       if (!snap.exists()) {
         if (snap.metadata && snap.metadata.fromCache) return;
@@ -564,6 +567,8 @@ function attachRoomListeners(roomCode, { preserveClockSync = false, preserveData
         lastRoomSnapAt = now;
         lastStreamSnapAt = now;
       }
+      const sameRoom = state.roomCode === roomCode && !state.lastError && !hasRoomStateChanged(state.room, data);
+      if (sameRoom) return;
       state.roomCode = roomCode;
       state.room = data;
       state.lastError = "";
@@ -626,6 +631,7 @@ function attachRoomListeners(roomCode, { preserveClockSync = false, preserveData
 
   unsubPlayers = onSnapshot(
     playersCol,
+    { includeMetadataChanges: true },
     (snap) => {
       if (snap.empty && snap.metadata && snap.metadata.fromCache && rawPlayers.length > 0) return;
       if (!snap.metadata || (!snap.metadata.fromCache && !snap.metadata.hasPendingWrites)) {
@@ -687,7 +693,9 @@ function attachRoomListeners(roomCode, { preserveClockSync = false, preserveData
           }
         }
       });
+      const unchanged = rawPlayers.length > 0 && buildPlayersFullSig(list) === buildPlayersFullSig(rawPlayers);
       rawPlayers = list;
+      if (unchanged && state.players.length > 0) return;
       maybeAttachSubmissions(roomCode);
       rebuildActivePlayers();
       emit();
@@ -1287,139 +1295,246 @@ async function startRound(isRematch = false) {
     lastStartError = "not-host";
     return false;
   }
+  if (startRoundInFlight) return startRoundInFlight;
+
   const roomRef = doc(db, "rooms", code);
-  let baselineBoardNum = Number(state.room.boardNum) || 0;
+  const initialBaselineBoardNum = Number(state.room.boardNum) || 0;
+  const attemptedSeeds = new Set();
 
-  const isFreshlyStartedPlaying = (r) => !!(
-    r
-    && r.status === "playing"
-    && (Number(r.boardNum) || 0) > baselineBoardNum
-    && timestampMs(r.roundStartAt) > 0
-    && (getServerNowMs() - timestampMs(r.roundStartAt)) < 25000
-    && getPlayingRoomRemainingMs(r) > 5000
-  );
-
-  const runStartTx = (allowAdoptStarted) => withRoomTimeout(
-    runTransaction(db, async (tx) => {
-      const snap = await tx.get(roomRef);
-      if (!snap.exists()) return { ok: false, reason: "room-closed" };
-      const fresh = snap.data();
-      if (fresh.hostUid !== uid) return { ok: false, reason: "not-host", fresh };
-      if (fresh.status === "playing") {
-        if (allowAdoptStarted && isFreshlyStartedPlaying(fresh)) {
-          return { ok: true, alreadyStarted: true, fresh };
-        }
-        return { ok: false, reason: "needs-finish", fresh };
-      }
-      const totalSlots = (Array.isArray(fresh.memberIds) ? fresh.memberIds.length : 0)
-        + clampInt(fresh.botCount, 0, MAX_BOTS, 0);
-      if (totalSlots < 2) return { ok: false, reason: "need-players", fresh };
-      const curNum = Number(fresh.boardNum) || 0;
-      if (curNum >= 999) return { ok: false, reason: "round-limit", fresh };
-      const nextBoardNum = Math.min(999, curNum + 1);
-      const nextSeed = (isRematch && fresh.roundSeed)
-        ? fresh.roundSeed
-        : `${code}|${nextBoardNum}|${randomHex(8)}`;
-      tx.update(roomRef, {
-        status: "playing",
-        boardNum: nextBoardNum,
-        roundSeed: nextSeed,
-        roundStartAt: serverTimestamp(),
-        updatedAt: serverTimestamp()
-      });
-      return { ok: true, boardNum: nextBoardNum, roundSeed: nextSeed };
-    }),
-    10000
-  );
-
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (state.roomCode !== code || !auth || !auth.currentUser || auth.currentUser.uid !== uid) {
-      return false;
-    }
+  const applyStartedRoom = (roomData, { isFallback = false } = {}) => {
     try {
-      let txRes = await runStartTx(attempt > 0);
-      if (txRes && txRes.reason === "needs-finish") {
-        baselineBoardNum = Math.max(baselineBoardNum, Number(txRes.fresh && txRes.fresh.boardNum) || 0);
-        const finOk = await finishRoomRound();
-        if (finOk) {
-          txRes = await runStartTx(attempt > 0);
-        } else {
-          if (attempt === 0) {
-            await recoverFirestoreConnection().catch(() => {});
-            await refreshRoomState({ includeSubmissions: false, reattachIfStale: true, forceReattach: true }).catch(() => {});
-            continue;
+      if (state.roomCode !== code || !roomData) return;
+      state.room = roomData;
+      state.lastError = "";
+      if (!isFallback) lastRoomSnapAt = Date.now();
+      maybeAttachSubmissions(code);
+      rebuildActivePlayers();
+      emit();
+      if (isFallback) {
+        setTimeout(() => {
+          if (state.roomCode === code) {
+            refreshRoomState({ includeSubmissions: false, reattachIfStale: true }).catch(() => {});
           }
-          lastStartError = "finish-failed";
+        }, 1500);
+      } else {
+        const now = Date.now();
+        if (!lastStreamSnapAt || now - lastStreamSnapAt > STREAM_STALE_REATTACH_MS) {
+          attachRoomListeners(code, { preserveClockSync: true, preserveData: true });
+        }
+      }
+    } catch (_) {}
+  };
+
+  const pullFreshRoomDirect = async (timeoutMs = 5000) => {
+    try {
+      const freshSnap = await withRoomTimeout(getDocFromServer(roomRef), timeoutMs);
+      if (freshSnap && freshSnap.exists()) return freshSnap.data();
+    } catch (_) {}
+    return null;
+  };
+
+  const checkAdoptedOnServer = async (timeoutMs = 5000) => {
+    if (state.roomCode === code && isStartedRoundAdoptable(state.room, initialBaselineBoardNum, uid, attemptedSeeds)) {
+      applyStartedRoom(state.room);
+      return true;
+    }
+    const fresh = await pullFreshRoomDirect(timeoutMs);
+    if (fresh && state.roomCode === code && isStartedRoundAdoptable(fresh, initialBaselineBoardNum, uid, attemptedSeeds)) {
+      applyStartedRoom(fresh);
+      return true;
+    }
+    return false;
+  };
+
+  const runStartTx = () => withRoomTimeout(
+    runTransaction(
+      db,
+      async (tx) => {
+        const snap = await tx.get(roomRef);
+        if (!snap.exists()) return { ok: false, reason: "room-closed" };
+        const fresh = snap.data();
+        if (fresh.hostUid !== uid) return { ok: false, reason: "not-host", fresh };
+        if (fresh.status === "playing") {
+          if (isStartedRoundAdoptable(fresh, initialBaselineBoardNum, uid, attemptedSeeds)) {
+            return { ok: true, alreadyStarted: true, fresh };
+          }
+          return { ok: false, reason: "needs-finish", fresh };
+        }
+        const totalSlots = (Array.isArray(fresh.memberIds) ? fresh.memberIds.length : 0)
+          + clampInt(fresh.botCount, 0, MAX_BOTS, 0);
+        if (totalSlots < 2) return { ok: false, reason: "need-players", fresh };
+        const curNum = Number(fresh.boardNum) || 0;
+        if (curNum >= 999) return { ok: false, reason: "round-limit", fresh };
+        const nextBoardNum = Math.min(999, curNum + 1);
+        const nextSeed = (isRematch && fresh.roundSeed)
+          ? fresh.roundSeed
+          : `${code}|${nextBoardNum}|${randomHex(8)}`;
+        attemptedSeeds.add(nextSeed);
+        const committedBase = {
+          ...fresh,
+          status: "playing",
+          boardNum: nextBoardNum,
+          roundSeed: nextSeed
+        };
+        tx.update(roomRef, {
+          status: "playing",
+          boardNum: nextBoardNum,
+          roundSeed: nextSeed,
+          roundStartAt: serverTimestamp(),
+          updatedAt: serverTimestamp()
+        });
+        return { ok: true, boardNum: nextBoardNum, roundSeed: nextSeed, committedBase };
+      },
+      { maxAttempts: 3 }
+    ),
+    15000
+  );
+
+  const promise = (async () => {
+    activeRoomWrites++;
+    try {
+      detachSubmissionsListener(true);
+      for (let attempt = 0; attempt < 2; attempt++) {
+        if (state.roomCode !== code || !auth || !auth.currentUser || auth.currentUser.uid !== uid) {
           return false;
         }
-      }
-      if (!txRes || !txRes.ok) {
-        if (state.roomCode === code) {
-          if (txRes && txRes.reason === "room-closed") {
-            detachRoomListeners();
-            state.roomCode = "";
-            state.room = null;
-            state.players = [];
-            state.lastError = "Room was closed.";
-            emit();
-          } else if (txRes && txRes.fresh) {
-            state.room = txRes.fresh;
-            rebuildActivePlayers();
-            emit();
-          }
-        }
-        lastStartError = (txRes && txRes.reason) || "error";
-        return false;
-      }
-
-      if (state.roomCode === code) {
-        let pulledRoom = null;
-        try {
-          const freshSnap = await withRoomTimeout(getDocFromServer(roomRef), 5000);
-          if (freshSnap && freshSnap.exists()) {
-            pulledRoom = freshSnap.data();
-          }
-        } catch (_) {}
-        if (state.roomCode === code) {
-          if (pulledRoom) {
-            state.room = pulledRoom;
-            state.lastError = "";
-            lastRoomSnapAt = Date.now();
-          } else if (txRes.fresh) {
-            state.room = txRes.fresh;
-          }
-          maybeAttachSubmissions(code);
-          rebuildActivePlayers();
-          emit();
-          const now = Date.now();
-          if (!lastStreamSnapAt || now - lastStreamSnapAt > STREAM_STALE_REATTACH_MS) {
-            attachRoomListeners(code, { preserveClockSync: true, preserveData: true });
-          }
-        }
-      }
-      lastStartError = "";
-      return true;
-    } catch (err) {
-      const errCode = err && err.code ? err.code : "";
-      if (attempt === 0 && (isTransientRoomError(err) || errCode === "permission-denied")) {
-        await recoverFirestoreConnection({ forceTokenRefresh: errCode === "unauthenticated" }).catch(() => {});
-        const refRes = await refreshRoomState({
-          includeSubmissions: false,
-          reattachIfStale: true,
-          forceReattach: true
-        }).catch(() => null);
-        if (refRes && refRes.ok && state.roomCode === code && isFreshlyStartedPlaying(state.room)) {
+        if (isStartedRoundAdoptable(state.room, initialBaselineBoardNum, uid, attemptedSeeds)) {
+          applyStartedRoom(state.room);
           lastStartError = "";
           return true;
         }
-        continue;
+
+        let txRes = null;
+        let txErr = null;
+        try {
+          txRes = await runStartTx();
+          if (txRes && txRes.reason === "needs-finish") {
+            if (isStartedRoundAdoptable(txRes.fresh, initialBaselineBoardNum, uid, attemptedSeeds)) {
+              txRes = { ok: true, alreadyStarted: true, fresh: txRes.fresh };
+            } else {
+              const finOk = await finishRoomRound();
+              if (finOk) {
+                txRes = await runStartTx();
+              } else {
+                if (attempt === 0) {
+                  await recoverFirestoreConnection().catch(() => {});
+                  if (await checkAdoptedOnServer(5000)) {
+                    lastStartError = "";
+                    return true;
+                  }
+                  continue;
+                }
+                if (await checkAdoptedOnServer(4000)) {
+                  lastStartError = "";
+                  return true;
+                }
+                maybeAttachSubmissions(code);
+                lastStartError = "finish-failed";
+                return false;
+              }
+            }
+          }
+        } catch (err) {
+          txErr = err;
+        }
+
+        if (txErr) {
+          if (await checkAdoptedOnServer(5000)) {
+            lastStartError = "";
+            return true;
+          }
+          const errCode = txErr && txErr.code ? txErr.code : "";
+          if (attempt === 0 && (isTransientRoomError(txErr) || errCode === "permission-denied" || errCode === "failed-precondition")) {
+            await recoverFirestoreConnection({ forceTokenRefresh: errCode === "unauthenticated" }).catch(() => {});
+            if (await checkAdoptedOnServer(5000)) {
+              lastStartError = "";
+              return true;
+            }
+            continue;
+          }
+          await withRoomTimeout(enableNetwork(db), 3000).catch(() => {});
+          if (await checkAdoptedOnServer(4000)) {
+            lastStartError = "";
+            return true;
+          }
+          maybeAttachSubmissions(code);
+          lastStartError = errCode || "error";
+          logFirestoreError(txErr, OperationType.UPDATE, `rooms/${code}`);
+          return false;
+        }
+
+        if (!txRes || !txRes.ok) {
+          const definitiveFail = !!(
+            txRes
+            && (txRes.reason === "room-closed"
+              || txRes.reason === "not-host"
+              || txRes.reason === "need-players"
+              || txRes.reason === "round-limit")
+          );
+          if (!definitiveFail && await checkAdoptedOnServer(4000)) {
+            lastStartError = "";
+            return true;
+          }
+          if (state.roomCode === code) {
+            if (txRes && txRes.reason === "room-closed") {
+              detachRoomListeners();
+              state.roomCode = "";
+              state.room = null;
+              state.players = [];
+              state.lastError = "Room was closed.";
+              emit();
+            } else if (txRes && txRes.fresh) {
+              state.room = txRes.fresh;
+              maybeAttachSubmissions(code);
+              rebuildActivePlayers();
+              emit();
+            } else {
+              maybeAttachSubmissions(code);
+            }
+          }
+          lastStartError = (txRes && txRes.reason) || "error";
+          return false;
+        }
+
+        // Post-commit delivery is isolated outside the transaction catch block so
+        // no post-commit refresh or listener hiccup can ever trigger retry or false failure.
+        if (state.roomCode === code) {
+          if (txRes.fresh && isStartedRoundAdoptable(txRes.fresh, initialBaselineBoardNum, uid, attemptedSeeds)) {
+            applyStartedRoom(txRes.fresh);
+          } else if (isStartedRoundAdoptable(state.room, initialBaselineBoardNum, uid, attemptedSeeds)) {
+            applyStartedRoom(state.room);
+          } else {
+            const minBoardNum = Number(txRes.boardNum) || (initialBaselineBoardNum + 1);
+            let pulled = await pullFreshRoomDirect(5000);
+            if (!pulled || (Number(pulled.boardNum) || 0) < minBoardNum) {
+              await withRoomTimeout(enableNetwork(db), 3000).catch(() => {});
+              pulled = await pullFreshRoomDirect(4000);
+            }
+            if (pulled && (Number(pulled.boardNum) || 0) >= minBoardNum && pulled.status === "playing") {
+              applyStartedRoom(pulled);
+            } else if (txRes.committedBase) {
+              const approxTs = Timestamp.fromMillis(Math.max(1000, Math.round(getServerNowMs())));
+              applyStartedRoom({ ...txRes.committedBase, roundStartAt: approxTs, updatedAt: approxTs }, { isFallback: true });
+            }
+          }
+        }
+        lastStartError = "";
+        return true;
       }
-      lastStartError = errCode || "error";
-      logFirestoreError(err, OperationType.UPDATE, `rooms/${code}`);
+      if (await checkAdoptedOnServer(4000)) {
+        lastStartError = "";
+        return true;
+      }
+      maybeAttachSubmissions(code);
       return false;
+    } finally {
+      activeRoomWrites = Math.max(0, activeRoomWrites - 1);
+      if (startRoundInFlight === promise) startRoundInFlight = null;
     }
-  }
-  return false;
+  })();
+
+  startRoundInFlight = promise;
+  return promise;
 }
 
 async function resetMyRoundDoc(roundNum) {
@@ -1620,73 +1735,78 @@ async function submitFinalWords(roundNum, words, score) {
   const subRef = doc(db, "rooms", code, "submissions", uid);
 
   const retryBackoffMs = [450, 800, 1200, 1800, 2400];
-  for (let attempt = 0; attempt < 6; attempt++) {
-    if (!auth || !auth.currentUser || auth.currentUser.uid !== uid || state.roomCode !== code) {
-      return false;
-    }
-    try {
-      const batch = writeBatch(db);
-      batch.set(subRef, {
-        uid,
-        boardNum: safeRound,
-        wordsCsv: csv,
-        wordCount: count,
-        score: safeScore,
-        updatedAt: serverTimestamp()
-      });
-      batch.update(playerRef, {
-        roundNum: safeRound,
-        liveScore: safeScore,
-        liveWordCount: count,
-        submittedRound: safeRound,
-        updatedAt: serverTimestamp()
-      });
-      await withRoomTimeout(batch.commit(), 8000);
-      attachSubmissionsListener(code);
-      return true;
-    } catch (err) {
-      const errCode = err && err.code ? err.code : "";
-      const isRetryable = [
-        "permission-denied",
-        "unavailable",
-        "aborted",
-        "deadline-exceeded",
-        "resource-exhausted",
-        "unauthenticated",
-        "internal"
-      ].includes(errCode);
-      if (isRetryable) {
-        // Abort immediately on non-transient denials or closed rooms
-        if (!state.room || state.room.roomCode !== code || Number(state.room.boardNum) !== safeRound || state.room.status === "lobby") {
-          return false;
-        }
-        const myDoc = rawPlayers.find((p) => p && p.uid === uid);
-        if (myDoc && Number(myDoc.submittedRound) === safeRound) {
-          attachSubmissionsListener(code);
-          return true;
-        }
-        if (isLocalSubmitWindowClosed(state.room)) {
-          attachSubmissionsListener(code);
-          return false;
-        }
-        if (attempt < 5) {
-          // If host ended early and finishRoomRound hasn't committed yet, retry transitioning room status too
-          if (errCode === "permission-denied" && state.room.hostUid === uid && state.room.status === "playing") {
-            await finishRoomRound().catch(() => {});
-          }
-          if (["deadline-exceeded", "unavailable", "unauthenticated", "internal"].includes(errCode)) {
-            await recoverFirestoreConnection({ forceTokenRefresh: errCode === "unauthenticated" }).catch(() => {});
-          }
-          const delayMs = retryBackoffMs[attempt] || 1800;
-          await new Promise((resolve) => setTimeout(resolve, delayMs));
-          continue;
-        }
+  activeRoomWrites++;
+  try {
+    for (let attempt = 0; attempt < 6; attempt++) {
+      if (!auth || !auth.currentUser || auth.currentUser.uid !== uid || state.roomCode !== code) {
+        return false;
       }
-      logFirestoreError(err, OperationType.WRITE, `rooms/${code}/submissions/${uid}`);
-      return false;
+      try {
+        const batch = writeBatch(db);
+        batch.set(subRef, {
+          uid,
+          boardNum: safeRound,
+          wordsCsv: csv,
+          wordCount: count,
+          score: safeScore,
+          updatedAt: serverTimestamp()
+        });
+        batch.update(playerRef, {
+          roundNum: safeRound,
+          liveScore: safeScore,
+          liveWordCount: count,
+          submittedRound: safeRound,
+          updatedAt: serverTimestamp()
+        });
+        await withRoomTimeout(batch.commit(), 8000);
+        attachSubmissionsListener(code);
+        return true;
+      } catch (err) {
+        const errCode = err && err.code ? err.code : "";
+        const isRetryable = [
+          "permission-denied",
+          "unavailable",
+          "aborted",
+          "deadline-exceeded",
+          "resource-exhausted",
+          "unauthenticated",
+          "internal"
+        ].includes(errCode);
+        if (isRetryable) {
+          // Abort immediately on non-transient denials or closed rooms
+          if (!state.room || state.room.roomCode !== code || Number(state.room.boardNum) !== safeRound || state.room.status === "lobby") {
+            return false;
+          }
+          const myDoc = rawPlayers.find((p) => p && p.uid === uid);
+          if (myDoc && Number(myDoc.submittedRound) === safeRound) {
+            attachSubmissionsListener(code);
+            return true;
+          }
+          if (isLocalSubmitWindowClosed(state.room)) {
+            attachSubmissionsListener(code);
+            return false;
+          }
+          if (attempt < 5) {
+            // If host ended early and finishRoomRound hasn't committed yet, retry transitioning room status too
+            if (errCode === "permission-denied" && state.room.hostUid === uid && state.room.status === "playing") {
+              await finishRoomRound().catch(() => {});
+            }
+            if (["deadline-exceeded", "unavailable", "unauthenticated", "internal"].includes(errCode)) {
+              await recoverFirestoreConnection({ forceTokenRefresh: errCode === "unauthenticated" }).catch(() => {});
+            }
+            const delayMs = retryBackoffMs[attempt] || 1800;
+            await new Promise((resolve) => setTimeout(resolve, delayMs));
+            continue;
+          }
+        }
+        logFirestoreError(err, OperationType.WRITE, `rooms/${code}/submissions/${uid}`);
+        return false;
+      }
     }
+    return false;
+  } finally {
+    activeRoomWrites = Math.max(0, activeRoomWrites - 1);
   }
-  return false;
 }
 
 async function finishRoomRound() {
@@ -1694,75 +1814,20 @@ async function finishRoomRound() {
   const code = state.roomCode;
   const uid = auth.currentUser.uid;
   const roomRef = doc(db, "rooms", code);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (state.roomCode !== code || !auth || !auth.currentUser || auth.currentUser.uid !== uid) return false;
-    try {
-      const res = await withRoomTimeout(
-        runTransaction(db, async (tx) => {
-          const snap = await tx.get(roomRef);
-          if (!snap.exists()) return { ok: false, reason: "room-closed" };
-          const fresh = snap.data();
-          if (fresh.hostUid !== uid) return { ok: false, reason: "not-host" };
-          if (fresh.status === "finished" || fresh.status === "lobby") {
-            return { ok: true, alreadyDone: true };
-          }
-          const startMs = timestampMs(fresh.roundStartAt);
-          const elapsedMs = startMs > 0 ? (getServerNowMs() - startMs) : 99999;
-          if (startMs > 0 && elapsedMs < 2200) {
-            return {
-              ok: false,
-              reason: "too-early",
-              waitMs: clampInt(2300 - Math.max(0, elapsedMs), 300, 2500, 1200)
-            };
-          }
-          tx.update(roomRef, {
-            status: "finished",
-            finishedAt: serverTimestamp(),
-            updatedAt: serverTimestamp()
-          });
-          return { ok: true };
-        }),
-        8000
-      );
-      if (res && res.ok) return true;
-      if (res && res.reason === "too-early" && attempt === 0) {
-        await new Promise((resolve) => setTimeout(resolve, res.waitMs || 1200));
-        continue;
-      }
-      return false;
-    } catch (err) {
-      const errCode = err && err.code ? err.code : "";
-      if (attempt === 0 && (isTransientRoomError(err) || errCode === "permission-denied")) {
-        if (errCode === "permission-denied") {
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-        } else {
-          await recoverFirestoreConnection({ forceTokenRefresh: errCode === "unauthenticated" }).catch(() => {});
-        }
-        continue;
-      }
-      logFirestoreError(err, OperationType.UPDATE, `rooms/${code}`);
-      return false;
-    }
-  }
-  return false;
-}
-
-async function returnToRoomLobby() {
-  if (!state.roomCode || !auth || !auth.currentUser || !db) return false;
-  const code = state.roomCode;
-  const uid = auth.currentUser.uid;
-  const roomRef = doc(db, "rooms", code);
-  for (let attempt = 0; attempt < 2; attempt++) {
-    if (state.roomCode !== code || !auth || !auth.currentUser || auth.currentUser.uid !== uid) return false;
-    try {
-      const res = await withRoomTimeout(
-        runTransaction(db, async (tx) => {
-          const snap = await tx.get(roomRef);
-          if (!snap.exists()) return { ok: false, reason: "room-closed" };
-          const fresh = snap.data();
-          if (fresh.hostUid !== uid) return { ok: false, reason: "not-host" };
-          if (fresh.status === "lobby") return { ok: true, alreadyDone: true };
-          if (fresh.status === "playing") {
+  activeRoomWrites++;
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (state.roomCode !== code || !auth || !auth.currentUser || auth.currentUser.uid !== uid) return false;
+      try {
+        const res = await withRoomTimeout(
+          runTransaction(db, async (tx) => {
+            const snap = await tx.get(roomRef);
+            if (!snap.exists()) return { ok: false, reason: "room-closed" };
+            const fresh = snap.data();
+            if (fresh.hostUid !== uid) return { ok: false, reason: "not-host" };
+            if (fresh.status === "finished" || fresh.status === "lobby") {
+              return { ok: true, alreadyDone: true };
+            }
             const startMs = timestampMs(fresh.roundStartAt);
             const elapsedMs = startMs > 0 ? (getServerNowMs() - startMs) : 99999;
             if (startMs > 0 && elapsedMs < 2200) {
@@ -1772,42 +1837,107 @@ async function returnToRoomLobby() {
                 waitMs: clampInt(2300 - Math.max(0, elapsedMs), 300, 2500, 1200)
               };
             }
+            tx.update(roomRef, {
+              status: "finished",
+              finishedAt: serverTimestamp(),
+              updatedAt: serverTimestamp()
+            });
+            return { ok: true };
+          }),
+          8000
+        );
+        if (res && res.ok) return true;
+        if (res && res.reason === "too-early" && attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, res.waitMs || 1200));
+          continue;
+        }
+        return false;
+      } catch (err) {
+        const errCode = err && err.code ? err.code : "";
+        if (attempt === 0 && (isTransientRoomError(err) || errCode === "permission-denied")) {
+          if (errCode === "permission-denied") {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+          } else {
+            await recoverFirestoreConnection({ forceTokenRefresh: errCode === "unauthenticated" }).catch(() => {});
           }
-          tx.update(roomRef, {
-            status: "lobby",
-            updatedAt: serverTimestamp()
-          });
-          return { ok: true };
-        }),
-        8000
-      );
-      if (res && res.reason === "too-early" && attempt === 0) {
-        await new Promise((resolve) => setTimeout(resolve, res.waitMs || 1200));
-        continue;
-      }
-      if (res && res.ok) {
-        const now = Date.now();
-        if (state.roomCode === code && (!lastStreamSnapAt || now - lastStreamSnapAt > STREAM_STALE_REATTACH_MS)) {
-          refreshRoomState({ includeSubmissions: false, reattachIfStale: true, forceReattach: true }).catch(() => {});
+          continue;
         }
-        return true;
+        logFirestoreError(err, OperationType.UPDATE, `rooms/${code}`);
+        return false;
       }
-      return false;
-    } catch (err) {
-      const errCode = err && err.code ? err.code : "";
-      if (attempt === 0 && (isTransientRoomError(err) || errCode === "permission-denied")) {
-        if (errCode === "permission-denied") {
-          await new Promise((resolve) => setTimeout(resolve, 1500));
-        } else {
-          await recoverFirestoreConnection({ forceTokenRefresh: errCode === "unauthenticated" }).catch(() => {});
-        }
-        continue;
-      }
-      logFirestoreError(err, OperationType.UPDATE, `rooms/${code}`);
-      return false;
     }
+    return false;
+  } finally {
+    activeRoomWrites = Math.max(0, activeRoomWrites - 1);
   }
-  return false;
+}
+
+async function returnToRoomLobby() {
+  if (!state.roomCode || !auth || !auth.currentUser || !db) return false;
+  const code = state.roomCode;
+  const uid = auth.currentUser.uid;
+  const roomRef = doc(db, "rooms", code);
+  activeRoomWrites++;
+  try {
+    for (let attempt = 0; attempt < 2; attempt++) {
+      if (state.roomCode !== code || !auth || !auth.currentUser || auth.currentUser.uid !== uid) return false;
+      try {
+        const res = await withRoomTimeout(
+          runTransaction(db, async (tx) => {
+            const snap = await tx.get(roomRef);
+            if (!snap.exists()) return { ok: false, reason: "room-closed" };
+            const fresh = snap.data();
+            if (fresh.hostUid !== uid) return { ok: false, reason: "not-host" };
+            if (fresh.status === "lobby") return { ok: true, alreadyDone: true };
+            if (fresh.status === "playing") {
+              const startMs = timestampMs(fresh.roundStartAt);
+              const elapsedMs = startMs > 0 ? (getServerNowMs() - startMs) : 99999;
+              if (startMs > 0 && elapsedMs < 2200) {
+                return {
+                  ok: false,
+                  reason: "too-early",
+                  waitMs: clampInt(2300 - Math.max(0, elapsedMs), 300, 2500, 1200)
+                };
+              }
+            }
+            tx.update(roomRef, {
+              status: "lobby",
+              updatedAt: serverTimestamp()
+            });
+            return { ok: true };
+          }),
+          8000
+        );
+        if (res && res.reason === "too-early" && attempt === 0) {
+          await new Promise((resolve) => setTimeout(resolve, res.waitMs || 1200));
+          continue;
+        }
+        if (res && res.ok) {
+          const now = Date.now();
+          if (state.roomCode === code && (!lastStreamSnapAt || now - lastStreamSnapAt > STREAM_STALE_REATTACH_MS)) {
+            refreshRoomState({ includeSubmissions: false, reattachIfStale: true, forceReattach: true }).catch(() => {});
+          }
+          return true;
+        }
+        return false;
+      } catch (err) {
+        const errCode = err && err.code ? err.code : "";
+        if (attempt === 0 && (isTransientRoomError(err) || errCode === "permission-denied")) {
+          if (errCode === "permission-denied") {
+            await new Promise((resolve) => setTimeout(resolve, 1500));
+          } else {
+            await recoverFirestoreConnection({ forceTokenRefresh: errCode === "unauthenticated" }).catch(() => {});
+          }
+          continue;
+        }
+        logFirestoreError(err, OperationType.UPDATE, `rooms/${code}`);
+        return false;
+      }
+    }
+    return false;
+  } finally {
+    activeRoomWrites = Math.max(0, activeRoomWrites - 1);
+  }
 }
 
 function subscribe(fn) {
@@ -2351,6 +2481,25 @@ function timestampMs(ts) {
   return (ts && typeof ts.toMillis === "function") ? ts.toMillis() : 0;
 }
 
+function hasRoomStateChanged(prevRoom, nextRoom) {
+  if (!prevRoom || !nextRoom) return prevRoom !== nextRoom;
+  const prevMembers = Array.isArray(prevRoom.memberIds) ? prevRoom.memberIds.join(",") : "";
+  const nextMembers = Array.isArray(nextRoom.memberIds) ? nextRoom.memberIds.join(",") : "";
+  return prevRoom.status !== nextRoom.status
+    || Number(prevRoom.boardNum || 0) !== Number(nextRoom.boardNum || 0)
+    || prevRoom.roundSeed !== nextRoom.roundSeed
+    || prevRoom.hostUid !== nextRoom.hostUid
+    || Number(prevRoom.gridSize || 0) !== Number(nextRoom.gridSize || 0)
+    || Number(prevRoom.minLen || 0) !== Number(nextRoom.minLen || 0)
+    || Number(prevRoom.timerSec || 0) !== Number(nextRoom.timerSec || 0)
+    || Number(prevRoom.botCount || 0) !== Number(nextRoom.botCount || 0)
+    || prevRoom.botSkill !== nextRoom.botSkill
+    || prevMembers !== nextMembers
+    || timestampMs(prevRoom.roundStartAt) !== timestampMs(nextRoom.roundStartAt)
+    || timestampMs(prevRoom.finishedAt) !== timestampMs(nextRoom.finishedAt)
+    || timestampMs(prevRoom.updatedAt) !== timestampMs(nextRoom.updatedAt);
+}
+
 function buildPlayersSig(list) {
   if (!Array.isArray(list)) return "";
   return list
@@ -2367,6 +2516,49 @@ function buildPlayersSig(list) {
     .filter(Boolean)
     .sort()
     .join("|");
+}
+
+function buildPlayersFullSig(list) {
+  if (!Array.isArray(list)) return "";
+  return list
+    .map((p) => {
+      if (!p) return "";
+      const uid = typeof p.uid === "string" ? p.uid : "";
+      const roundNum = Number(p.roundNum) || 0;
+      const liveScore = Number(p.liveScore) || 0;
+      const liveWordCount = Number(p.liveWordCount) || 0;
+      const subR = Number(p.submittedRound) || 0;
+      const name = typeof p.name === "string" ? p.name : "";
+      const avatarId = typeof p.avatarId === "string" ? p.avatarId : "";
+      const reaction = typeof p.reaction === "string" ? p.reaction : "";
+      const reactionRound = Number(p.reactionRound) || 0;
+      const updatedMs = timestampMs(p.updatedAt);
+      return `${uid}:${roundNum}:${liveScore}:${liveWordCount}:${subR}:${name}:${avatarId}:${reaction}:${reactionRound}:${updatedMs}`;
+    })
+    .filter(Boolean)
+    .sort()
+    .join("|");
+}
+
+function isStartedRoundAdoptable(room, baselineBoardNum, expectedHostUid, attemptedSeeds = null, nowMs = getServerNowMs()) {
+  if (!room || room.status !== "playing") return false;
+  const bn = Number(room.boardNum) || 0;
+  if (bn <= (Number(baselineBoardNum) || 0)) return false;
+  if (expectedHostUid && room.hostUid !== expectedHostUid) return false;
+  if (!room.roundSeed) return false;
+  const startMs = timestampMs(room.roundStartAt);
+  if (startMs <= 0) return false;
+  const hasSeedMatch = !!(
+    attemptedSeeds
+    && ((typeof attemptedSeeds.has === "function" && attemptedSeeds.has(room.roundSeed))
+      || (Array.isArray(attemptedSeeds) && attemptedSeeds.includes(room.roundSeed)))
+  );
+  if (hasSeedMatch) {
+    const timerMs = (Number(room.timerSec) || 90) * 1000;
+    const elapsed = nowMs - startMs;
+    return elapsed < (timerMs + 1500);
+  }
+  return getPlayingRoomRemainingMs(room, nowMs) > 2000;
 }
 
 async function fetchSubmissionsNow(targetCode) {
@@ -2435,7 +2627,7 @@ function refreshRoomState({
   const promise = (async () => {
     let didRecover = false;
     try {
-      if (recoverNetwork) {
+      if (recoverNetwork && activeRoomWrites === 0) {
         await recoverFirestoreConnection({ forceTokenRefresh }).catch(() => {});
         didRecover = true;
         if (state.roomCode !== code) return { ok: false, stale: true };
@@ -2455,7 +2647,7 @@ function refreshRoomState({
         [roomSnap, playersSnap] = await fetchCore();
       } catch (err) {
         const online = typeof navigator === "undefined" || navigator.onLine !== false;
-        if (!recoverNetwork && online && state.roomCode === code && isTransientRoomError(err)) {
+        if (!recoverNetwork && online && activeRoomWrites === 0 && state.roomCode === code && isTransientRoomError(err)) {
           await recoverFirestoreConnection({ forceTokenRefresh: !!(err && err.code === "unauthenticated") }).catch(() => {});
           didRecover = true;
           if (state.roomCode !== code) return { ok: false, stale: true };
@@ -2484,22 +2676,7 @@ function refreshRoomState({
         emit();
         return { ok: false, removed: true };
       }
-      const prevMembers = prevRoom && Array.isArray(prevRoom.memberIds) ? prevRoom.memberIds.join(",") : "";
-      const nextMembers = Array.isArray(freshRoom.memberIds) ? freshRoom.memberIds.join(",") : "";
-      const roomChangedOnServer = !prevRoom
-        || prevRoom.status !== freshRoom.status
-        || Number(prevRoom.boardNum || 0) !== Number(freshRoom.boardNum || 0)
-        || prevRoom.roundSeed !== freshRoom.roundSeed
-        || prevRoom.hostUid !== freshRoom.hostUid
-        || Number(prevRoom.gridSize || 0) !== Number(freshRoom.gridSize || 0)
-        || Number(prevRoom.minLen || 0) !== Number(freshRoom.minLen || 0)
-        || Number(prevRoom.timerSec || 0) !== Number(freshRoom.timerSec || 0)
-        || Number(prevRoom.botCount || 0) !== Number(freshRoom.botCount || 0)
-        || prevRoom.botSkill !== freshRoom.botSkill
-        || prevMembers !== nextMembers
-        || timestampMs(prevRoom.roundStartAt) !== timestampMs(freshRoom.roundStartAt)
-        || timestampMs(prevRoom.finishedAt) !== timestampMs(freshRoom.finishedAt)
-        || timestampMs(prevRoom.updatedAt) !== timestampMs(freshRoom.updatedAt);
+      const roomChangedOnServer = hasRoomStateChanged(prevRoom, freshRoom);
 
       state.room = freshRoom;
       state.lastError = "";
@@ -2538,30 +2715,34 @@ function refreshRoomState({
         }
       }
 
-      maybeAttachSubmissions(code);
+      if (!startRoundInFlight) maybeAttachSubmissions(code);
       rebuildActivePlayers();
       emit();
 
       const now = Date.now();
       const streamNeverAcked = lastStreamReattachAt > 0
         && lastStreamSnapAt < lastStreamReattachAt
-        && (now - lastStreamReattachAt) > 6000;
+        && (now - lastStreamReattachAt) > 10000;
       const streamQuietTooLong = lastStreamSnapAt > 0
         && (now - lastStreamSnapAt) > STREAM_QUIET_REATTACH_MS
         && (now - lastStreamReattachAt) > STREAM_QUIET_REATTACH_MS;
+      const missedRoomPush = roomChangedOnServer && (!lastStreamSnapAt || (now - lastStreamSnapAt) > 3500);
+      const missedPlayersPush = playersChangedOnServer && (!lastPlayersStreamSnapAt || (now - lastPlayersStreamSnapAt) > 3500);
       const wantForce = forceReattach || didRecover || roomRefreshNeedsForceReattach;
-      roomRefreshNeedsForceReattach = false;
       let reattached = false;
-      if (
-        state.roomCode === code
-        && (wantForce || (reattachIfStale && (now - lastStreamReattachAt) > 3000 && (roomChangedOnServer || playersChangedOnServer || streamNeverAcked || streamQuietTooLong)))
-      ) {
-        if (streamNeverAcked && !didRecover && !recoverNetwork) {
-          await recoverFirestoreConnection().catch(() => {});
-        }
-        if (state.roomCode === code) {
-          attachRoomListeners(code, { preserveClockSync: true, preserveData: true });
-          reattached = true;
+      if (activeRoomWrites === 0) {
+        roomRefreshNeedsForceReattach = false;
+        if (
+          state.roomCode === code
+          && (wantForce || (reattachIfStale && (now - lastStreamReattachAt) > 3000 && (missedRoomPush || missedPlayersPush || streamNeverAcked || streamQuietTooLong)))
+        ) {
+          if (streamNeverAcked && !didRecover && !recoverNetwork && activeRoomWrites === 0) {
+            await recoverFirestoreConnection().catch(() => {});
+          }
+          if (activeRoomWrites === 0 && state.roomCode === code) {
+            attachRoomListeners(code, { preserveClockSync: true, preserveData: true });
+            reattached = true;
+          }
         }
       }
       return { ok: true, changed: roomChangedOnServer || playersChangedOnServer, reattached };
@@ -2584,6 +2765,7 @@ window.LiveParty = {
   getShareUrl,
   getServerNowMs,
   getPlayingRoomRemainingMs,
+  isStartedRoundAdoptable,
   hasSignedInUser,
   ensureSession: ensureAnonymousSession,
   createRoom,

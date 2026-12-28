@@ -948,10 +948,16 @@
       return true;
     }
 
-    function syncLiveRoundClock() {
-      if (State.screen !== "game" || !State.isLiveRound || !State.liveRevealAtMs || typeof window.LiveParty === "undefined") {
+    function syncLiveRoundClock(overrideRevealAtMs = 0) {
+      if (State.screen !== "game" || !State.isLiveRound || typeof window.LiveParty === "undefined") {
         return false;
       }
+      const ov = Number(overrideRevealAtMs) || 0;
+      if (ov > 0 && Math.abs(ov - State.liveRevealAtMs) > 250) {
+        State.liveRevealAtMs = ov;
+        State.liveRoundEndMs = ov + (Number(State.maxTime) || 90) * 1000;
+      }
+      if (!State.liveRevealAtMs) return false;
       const nowMs = window.LiveParty.getServerNowMs();
       if (nowMs < State.liveRevealAtMs) return false;
       if (State.inCountdown && typeof liveBeginActiveClockFn === "function") {
@@ -2854,10 +2860,19 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v105";
+    const APP_VERSION = "v106";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v106",
+        date: "Dec 27, 2026",
+        title: "Live Play Round-Start Reliability Fix",
+        items: [
+          "Fixed a post-round reconnect loop on the Live Play scoreboard that could interrupt the host when starting Round 2+",
+          "Hardened host round start so committed rounds are always adopted cleanly without false failure toasts or leaving the host behind"
+        ]
+      },
       {
         version: "v105",
         date: "Dec 27, 2026",

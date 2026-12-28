@@ -139,7 +139,7 @@ const LiveRoomController = (() => {
   function startRoomSyncWatchdog() {
     if (roomWatchdogTimer) return;
     roomWatchdogTimer = setInterval(() => {
-      if (document.hidden || !isInRoom() || !window.LiveParty || typeof window.LiveParty.refreshRoomState !== "function") {
+      if (document.hidden || isStartingRound || !isInRoom() || !window.LiveParty || typeof window.LiveParty.refreshRoomState !== "function") {
         return;
       }
       const now = Date.now();
@@ -986,7 +986,7 @@ const LiveRoomController = (() => {
               revealAtMs: startMs + 3000
             });
           } else if (State.screen === "game" && State.isLiveRound) {
-            if (typeof syncLiveRoundClock === "function") syncLiveRoundClock();
+            if (typeof syncLiveRoundClock === "function") syncLiveRoundClock(startMs + 3000);
             renderPartyRoster();
           } else if (State.screen === "scoreboard" && State.isLiveRound) {
             renderScoreboard(true);
@@ -1385,6 +1385,12 @@ const LiveRoomController = (() => {
     const totalSlots = lpState.room
       ? ((Array.isArray(lpState.room.memberIds) ? lpState.room.memberIds.length : 0) + clamp(Number(lpState.room.botCount) || 0, 0, MAX_BOTS))
       : 0;
+    const startBaselineBoardNum = lpState.room ? (Number(lpState.room.boardNum) || 0) : 0;
+    const startRoomCode = lpState.roomCode || "";
+    const hasRoundStartedNow = () => !!(
+      (State.screen === "game" && State.isLiveRound && State.liveRoomCode === startRoomCode && Number(State.liveRoundNum) > startBaselineBoardNum)
+      || (lpState.room && lpState.room.roomCode === startRoomCode && lpState.room.status === "playing" && (Number(lpState.room.boardNum) || 0) > startBaselineBoardNum)
+    );
     const startBtn = document.getElementById("btnStartGame");
     const playBtn = document.getElementById("btnPlayAgain");
     const remBtn = document.getElementById("btnRematchSame");
@@ -1399,14 +1405,19 @@ const LiveRoomController = (() => {
     }
     try {
       const ok = await window.LiveParty.startRound(isRematch);
-      if (!ok && typeof showUpdateToast === "function") {
+      const startedNow = hasRoundStartedNow();
+      if (!ok && !startedNow && typeof showUpdateToast === "function") {
         const errReason = typeof window.LiveParty.getLastStartError === "function"
           ? window.LiveParty.getLastStartError()
           : "";
         showUpdateToast(formatStartErrorToast(errReason, totalSlots), true);
+      } else if (startedNow && State.screen !== "game" && lpState.room && lpState.room.status === "playing") {
+        handleRemoteUpdate(lpState);
       }
     } catch (_) {
-      if (typeof showUpdateToast === "function") showUpdateToast("Could not start round — check connection.", true);
+      if (!hasRoundStartedNow() && typeof showUpdateToast === "function") {
+        showUpdateToast("Could not start round — check connection.", true);
+      }
     } finally {
       isStartingRound = false;
       [startBtn, playBtn, remBtn].forEach(b => { if (b) b.removeAttribute("aria-busy"); });
