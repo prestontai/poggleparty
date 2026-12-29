@@ -5,17 +5,20 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="referrer" content="strict-origin-when-cross-origin" />
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline' https://www.gstatic.com; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob:; media-src 'self' blob:; connect-src 'self' https://firestore.googleapis.com https://identitytoolkit.googleapis.com https://securetoken.googleapis.com https://www.gstatic.com https://fonts.googleapis.com https://fonts.gstatic.com; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self';" />
-  <title>Poggle Party — Free Online Word Game, Multiplayer &amp; Daily Puzzle</title>
+  <title>Poggle Party — Free Word Game &amp; Multiplayer</title>
   <meta name="description" content="Play Poggle Party free in your browser — fast 4×4, 5×5 &amp; 6×6 word-hunting rounds, Live Play multiplayer rooms up to 10 players, Survival Mode, and the Daily Puzzle." />
-  <meta name="robots" content="index, follow" />
+  <meta name="robots" content="index, follow, max-image-preview:large, max-snippet:-1" />
   <meta name="theme-color" content="#62d0ff" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Poggle Party" />
   <link rel="canonical" href="https://prestontai.github.io/poggleparty/" />
-  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
+  <link rel="icon" href="./favicon.ico" sizes="48x48" />
+  <link rel="icon" type="image/png" sizes="96x96" href="./icons/favicon-96.png" />
   <link rel="icon" type="image/png" sizes="192x192" href="./icons/icon-192.png" />
+  <link rel="icon" type="image/svg+xml" href="./icons/favicon.svg" />
   <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
+  <link rel="help" href="./how-to-play.html" />
   <meta property="og:type" content="website" />
   <meta property="og:locale" content="en_US" />
   <meta property="og:site_name" content="Poggle Party" />
@@ -41,8 +44,10 @@
     "@context": "https://schema.org",
     "@type": ["VideoGame", "WebApplication"],
     "name": "Poggle Party",
+    "alternateName": ["PoggleParty", "poggleparty"],
     "url": "https://prestontai.github.io/poggleparty/",
     "image": "https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg",
+    "screenshot": "https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg",
     "description": "Play Poggle Party free in your browser — fast 4×4, 5×5 & 6×6 word-hunting rounds, Live Play multiplayer rooms up to 10 players, Survival Mode, and the Daily Puzzle.",
     "genre": ["Word Game", "Puzzle", "Party Game"],
     "applicationCategory": "GameApplication",
@@ -63,18 +68,37 @@
     "author": {
       "@type": "Person",
       "name": "Preston Tai"
+    },
+    "mainEntityOfPage": {
+      "@type": "WebPage",
+      "@id": "https://prestontai.github.io/poggleparty/",
+      "primaryImageOfPage": {
+        "@type": "ImageObject",
+        "url": "https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg",
+        "width": 1200,
+        "height": 630
+      }
     }
   }
   </script>
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "WebSite",
+    "name": "Poggle Party",
+    "alternateName": ["PoggleParty", "poggleparty"],
+    "url": "https://prestontai.github.io/poggleparty/"
+  }
+  </script>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./tailwind.css?v=v106" />
+  <link rel="stylesheet" href="./tailwind.css?v=v107" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800;900&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=v106" />
+  <link rel="stylesheet" href="./styles.css?v=v107" />
   <script>
     document.documentElement.classList.add("app-booting");
     setTimeout(function () { document.documentElement.classList.remove("app-booting"); }, 1200);
@@ -108,6 +132,7 @@
       </h1>
 
       <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <a href="./how-to-play.html" title="How to Play &amp; FAQ" aria-label="How to Play Guide and FAQ" class="flex min-h-[38px] items-center justify-center rounded-lg border border-white/15 bg-white/10 px-2 py-1.5 text-[11px] font-extrabold text-purple-100 hover:bg-white/20 hover:text-white transition whitespace-nowrap">Guide</a>
         <!-- Settings Button (Sound, Voice, Haptics, Theme & Updates) -->
         <button id="btnOpenSettings" title="Settings" aria-label="Settings" class="relative flex min-h-[38px] min-w-[40px] items-center justify-center gap-1.5 rounded-lg border border-white/15 bg-white/10 px-2.5 py-1.5 text-xs font-bold text-white hover:bg-white/20 transition">
           <span>⚙️</span>
@@ -882,7 +907,7 @@
             <span class="flex items-center gap-1.5">
               <span>📋</span>
               <span>What's New</span>
-              <span id="settingsVersionBadge" class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#ffe600]">v106</span>
+              <span id="settingsVersionBadge" class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#ffe600]">v107</span>
               <span id="patchNotesNewBadge" class="hidden rounded-md bg-[#32f58c] px-1.5 py-0.5 text-[9px] font-black uppercase text-[#170838]">NEW</span>
             </span>
             <span id="patchNotesChev" class="text-[11px] opacity-80 transition-transform duration-200">▾</span>
@@ -1071,16 +1096,16 @@
       </div>
     </div>
 
-  <script src="./data.js?v=v106"></script>
-  <script src="./audio.js?v=v106"></script>
-  <script src="./avatars.js?v=v106"></script>
-  <script src="./qr.js?v=v106"></script>
-  <script src="./engine.js?v=v106"></script>
-  <script src="./storage.js?v=v106"></script>
-  <script src="./themes.js?v=v106"></script>
-  <script src="./live-room.js?v=v106"></script>
-  <script src="./scoreboard.js?v=v106"></script>
-  <script src="./app.js?v=v106"></script>
-  <script type="module" src="./multiplayer.js?v=v106"></script>
+  <script src="./data.js?v=v107"></script>
+  <script src="./audio.js?v=v107"></script>
+  <script src="./avatars.js?v=v107"></script>
+  <script src="./qr.js?v=v107"></script>
+  <script src="./engine.js?v=v107"></script>
+  <script src="./storage.js?v=v107"></script>
+  <script src="./themes.js?v=v107"></script>
+  <script src="./live-room.js?v=v107"></script>
+  <script src="./scoreboard.js?v=v107"></script>
+  <script src="./app.js?v=v107"></script>
+  <script type="module" src="./multiplayer.js?v=v107"></script>
 </body>
 </html>

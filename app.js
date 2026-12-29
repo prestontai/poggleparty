@@ -2860,10 +2860,19 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v106";
+    const APP_VERSION = "v107";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v107",
+        date: "Dec 28, 2026",
+        title: "Search & Link Preview Polish",
+        items: [
+          "Added PNG/ICO favicons, large image preview hints, richer structured data, and image sitemap entries for Google Search",
+          "Added a compact Guide link in the top header for quick access to rules, scoring, and FAQ"
+        ]
+      },
       {
         version: "v106",
         date: "Dec 27, 2026",

@@ -1,15 +1,24 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9"
+        xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
   <url>
     <loc>https://prestontai.github.io/poggleparty/</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>weekly</changefreq>
     <priority>1.0</priority>
+    <image:image>
+      <image:loc>https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg</image:loc>
+      <image:title>Poggle Party — Free Online Word Game</image:title>
+    </image:image>
   </url>
   <url>
     <loc>https://prestontai.github.io/poggleparty/how-to-play.html</loc>
-    <lastmod>2026-12-28</lastmod>
+    <lastmod>2026-12-29</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
+    <image:image>
+      <image:loc>https://prestontai.github.io/poggleparty/icons/og-card-v2.jpg</image:loc>
+      <image:title>How to Play Poggle Party — Rules, Scoring &amp; FAQ</image:title>
+    </image:image>
   </url>
 </urlset>

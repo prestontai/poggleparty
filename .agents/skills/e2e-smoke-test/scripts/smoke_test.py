@@ -197,6 +197,18 @@ def run_static_checks(repo_root: Path) -> None:
     assert "https://prestontai.github.io/poggleparty/" in locs and "https://prestontai.github.io/poggleparty/how-to-play.html" in locs, (
         f"sitemap.xml missing required URLs, found {locs}"
     )
+    assert (repo_root / "favicon.ico").is_file() and (repo_root / "icons/favicon-96.png").is_file(), (
+        "Missing generated PNG/ICO favicon assets (favicon.ico / icons/favicon-96.png)"
+    )
+    assert "max-image-preview:large" in index_html and "max-image-preview:large" in htp_html, (
+        "Both index.html and how-to-play.html must include max-image-preview:large"
+    )
+    assert '"PoggleParty"' in index_html and '"WebSite"' in index_html, (
+        "index.html JSON-LD must include alternateName 'PoggleParty' and WebSite schema"
+    )
+    assert "og-card-v2.jpg" in (repo_root / "sitemap.xml").read_text(encoding="utf-8"), (
+        "sitemap.xml must include image sitemap entries for og-card-v2.jpg"
+    )
     assert "/how-to-play.html" in sw_text, "sw.js must bypass /how-to-play.html so guide loads cleanly"
     for mp_sym in (
         "initializeFirestore",
@@ -1099,17 +1111,21 @@ def run_e2e_checks(base_url: str) -> None:
             assert new_after_timer == 0, f"Expected all .tile-new cleared after 480ms timer, got {new_after_timer}"
 
             # Verify 6s blinking warning & clean swap on full 6x6
-            page.evaluate(
+            warn_res = page.evaluate(
                 """() => {
                   State.pendingSwapIndices = pickPendingSwapIndices(getSurvivalTier().swapCount);
                   applyPendingSwapWarningVisuals();
                   State.elapsedSec = State.nextSwapAt - 5;
                   updateSurvivalStrip();
+                  return {
+                    warnCnt: document.querySelectorAll('.poggle-tile.tile-swap-warn').length,
+                    warnText: document.getElementById('survivalNextEvent')?.textContent || '',
+                  };
                 }"""
             )
-            warn_cnt = page.locator(".poggle-tile.tile-swap-warn").count()
+            warn_cnt = warn_res["warnCnt"]
             assert warn_cnt == 4, f"Expected 4 blinking pre-swap tiles on Hard, got {warn_cnt}"
-            warn_text = page.locator("#survivalNextEvent").text_content() or ""
+            warn_text = warn_res["warnText"]
             assert "Swapping 4 tiles in 5s!" in warn_text, f"Expected 6s-window warning text, got '{warn_text}'"
             page.evaluate("() => triggerSurvivalTileSwap()")
             assert page.locator(".poggle-tile.tile-swap-warn").count() == 0, "Expected pre-swap warnings cleared after swap"
