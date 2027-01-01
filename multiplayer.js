@@ -255,6 +255,15 @@ function sanitizeAvatarId(id) {
   return cleaned || "shiba_pup";
 }
 
+const FALLBACK_VALID_FLAIRS = new Set(["", "hard_10", "hard_100", "daily_5", "daily_50"]);
+function sanitizeFlair(raw) {
+  if (typeof AvatarStore !== "undefined" && typeof AvatarStore.sanitizeFlair === "function") {
+    return AvatarStore.sanitizeFlair(raw);
+  }
+  const s = typeof raw === "string" ? raw.trim() : "";
+  return FALLBACK_VALID_FLAIRS.has(s) ? s : "";
+}
+
 function parseWordsCsv(csv) {
   if (typeof csv !== "string" || !csv) return [];
   const seen = new Set();
@@ -808,6 +817,7 @@ async function createRoom(opts = {}) {
   );
   const name = sanitizeName(opts.name);
   const avatarId = sanitizeAvatarId(opts.avatarId);
+  const flair = sanitizeFlair(opts.flair !== undefined ? opts.flair : getLocalAvatarProfile().flair);
 
   let code = "";
   let roomRef = null;
@@ -866,6 +876,7 @@ async function createRoom(opts = {}) {
     uid,
     name,
     avatarId,
+    flair,
     roundNum: 0,
     liveScore: 0,
     liveWordCount: 0,
@@ -898,7 +909,7 @@ async function createRoom(opts = {}) {
   rawPlayers = [{ ...playerDoc, updatedAt: Timestamp.now() }];
   rebuildActivePlayers();
   attachRoomListeners(code, { preserveClockSync: true });
-  upsertMyProfile({ name, avatarId }).catch(() => {});
+  upsertMyProfile({ name, avatarId, flair }).catch(() => {});
   emit();
   return { ok: true, roomCode: code };
 }
@@ -989,10 +1000,12 @@ async function joinRoom(rawCodeOrUrl, profile = {}, opts = {}) {
   const isPlayingJoin = joinOutcome.room.status === "playing";
   const joinBoardNum = isPlayingJoin ? (clampInt(joinOutcome.room.boardNum, 0, 999, 0)) : 0;
   const playerRef = doc(db, "rooms", code, "players", uid);
+  const joinFlair = sanitizeFlair(profile.flair !== undefined ? profile.flair : getLocalAvatarProfile().flair);
   const playerDoc = {
     uid,
     name: sanitizeName(profile.name),
     avatarId: sanitizeAvatarId(profile.avatarId),
+    flair: joinFlair,
     roundNum: joinBoardNum,
     liveScore: 0,
     liveWordCount: 0,
@@ -1009,6 +1022,7 @@ async function joinRoom(rawCodeOrUrl, profile = {}, opts = {}) {
         const patch = {
           name: playerDoc.name,
           avatarId: playerDoc.avatarId,
+          flair: playerDoc.flair,
           updatedAt: serverTimestamp()
         };
         if (isPlayingJoin && !joinOutcome.alreadyMember) {
@@ -1067,7 +1081,7 @@ async function joinRoom(rawCodeOrUrl, profile = {}, opts = {}) {
   rawPlayers = [seededPlayer];
   rebuildActivePlayers();
   attachRoomListeners(code, { preserveClockSync: true });
-  upsertMyProfile({ name: playerDoc.name, avatarId: playerDoc.avatarId }).catch(() => {});
+  upsertMyProfile({ name: playerDoc.name, avatarId: playerDoc.avatarId, flair: playerDoc.flair }).catch(() => {});
   emit();
   return { ok: true, roomCode: code };
 }
@@ -1189,14 +1203,15 @@ function getLocalAvatarProfile() {
     if (typeof AvatarStore !== "undefined") {
       const name = typeof AvatarStore.getNickname === "function" ? AvatarStore.getNickname() : "You";
       const avatarId = typeof AvatarStore.getCurrent === "function" ? AvatarStore.getCurrent().id : "shiba_pup";
-      return { name: sanitizeName(name), avatarId: sanitizeAvatarId(avatarId) };
+      const flair = typeof AvatarStore.getFlair === "function" ? AvatarStore.getFlair() : "";
+      return { name: sanitizeName(name), avatarId: sanitizeAvatarId(avatarId), flair: sanitizeFlair(flair) };
     }
   } catch (_) {}
-  return { name: "You", avatarId: "shiba_pup" };
+  return { name: "You", avatarId: "shiba_pup", flair: "" };
 }
 
 const PROFILE_CACHE_TTL_MS = 10 * 60 * 1000;
-const profileCache = new Map(); // uid -> { name, avatarId, ts }
+const profileCache = new Map(); // uid -> { name, avatarId, flair, ts }
 
 async function upsertMyProfile(profile = {}) {
   if (!auth || !auth.currentUser || !db) return { ok: false };
@@ -1204,15 +1219,17 @@ async function upsertMyProfile(profile = {}) {
   const localProf = getLocalAvatarProfile();
   const safeName = sanitizeName(profile.name !== undefined ? profile.name : localProf.name);
   const safeAvatarId = sanitizeAvatarId(profile.avatarId !== undefined ? profile.avatarId : localProf.avatarId);
-  profileCache.set(uid, { name: safeName, avatarId: safeAvatarId, ts: Date.now() });
+  const safeFlair = sanitizeFlair(profile.flair !== undefined ? profile.flair : localProf.flair);
+  profileCache.set(uid, { name: safeName, avatarId: safeAvatarId, flair: safeFlair, ts: Date.now() });
   try {
     await setDoc(doc(db, "profiles", uid), {
       uid,
       name: safeName,
       avatarId: safeAvatarId,
+      flair: safeFlair,
       updatedAt: serverTimestamp()
     });
-    return { ok: true, uid, name: safeName, avatarId: safeAvatarId };
+    return { ok: true, uid, name: safeName, avatarId: safeAvatarId, flair: safeFlair };
   } catch (_) {
     return { ok: false };
   }
@@ -1230,7 +1247,7 @@ async function fetchProfilesByUids(uids) {
     seen.add(u);
     const cached = profileCache.get(u);
     if (cached && (now - cached.ts) < PROFILE_CACHE_TTL_MS) {
-      out.set(u, { name: cached.name, avatarId: cached.avatarId });
+      out.set(u, { name: cached.name, avatarId: cached.avatarId, flair: cached.flair || "" });
     } else {
       toFetch.push(u);
     }
@@ -1245,7 +1262,8 @@ async function fetchProfilesByUids(uids) {
       const data = snap.data() || {};
       const entry = {
         name: sanitizeName(data.name || "Player"),
-        avatarId: sanitizeAvatarId(data.avatarId || "shiba_pup")
+        avatarId: sanitizeAvatarId(data.avatarId || "shiba_pup"),
+        flair: sanitizeFlair(data.flair || "")
       };
       profileCache.set(toFetch[idx], { ...entry, ts: fetchedAt });
       out.set(toFetch[idx], entry);
@@ -1258,16 +1276,19 @@ function resolveDailyEntriesWithProfiles(entries, profilesByUid) {
   return window.DailyLeaderboardUI.resolveWithProfiles(entries, profilesByUid).map((e) => ({
     ...e,
     name: sanitizeName(e.name),
-    avatarId: sanitizeAvatarId(e.avatarId)
+    avatarId: sanitizeAvatarId(e.avatarId),
+    flair: sanitizeFlair(e.flair)
   }));
 }
 
 async function updateMyProfile(profile = {}) {
   if (!auth || !auth.currentUser || !db) return;
   const uid = auth.currentUser.uid;
-  const safeName = sanitizeName(profile.name);
-  const safeAvatarId = sanitizeAvatarId(profile.avatarId);
-  upsertMyProfile({ name: safeName, avatarId: safeAvatarId }).catch(() => {});
+  const localProf = getLocalAvatarProfile();
+  const safeName = sanitizeName(profile.name !== undefined ? profile.name : localProf.name);
+  const safeAvatarId = sanitizeAvatarId(profile.avatarId !== undefined ? profile.avatarId : localProf.avatarId);
+  const safeFlair = sanitizeFlair(profile.flair !== undefined ? profile.flair : localProf.flair);
+  upsertMyProfile({ name: safeName, avatarId: safeAvatarId, flair: safeFlair }).catch(() => {});
   if (!state.roomCode) return;
   const playerRef = doc(db, "rooms", state.roomCode, "players", uid);
   beginSelfClockSync();
@@ -1275,6 +1296,7 @@ async function updateMyProfile(profile = {}) {
     await updateDoc(playerRef, {
       name: safeName,
       avatarId: safeAvatarId,
+      flair: safeFlair,
       updatedAt: serverTimestamp()
     });
   } catch (_) {
@@ -1955,7 +1977,7 @@ function dailyLbError(message) {
   return { ok: false, entries: [], total: 0, myUid: "", myRank: 0, myEntry: null, message };
 }
 
-async function submitDailyScore({ dateKey, score, wordCount, longest, name, avatarId } = {}) {
+async function submitDailyScore({ dateKey, score, wordCount, longest, name, avatarId, flair } = {}) {
   const dk = String(dateKey || "").trim();
   if (!isValidDateKey(dk)) {
     return { ok: false, message: "Invalid daily date key." };
@@ -1967,6 +1989,7 @@ async function submitDailyScore({ dateKey, score, wordCount, longest, name, avat
   const uid = auth.currentUser.uid;
   const safeName = sanitizeName(name);
   const safeAvatarId = sanitizeAvatarId(avatarId);
+  const safeFlair = sanitizeFlair(flair !== undefined ? flair : getLocalAvatarProfile().flair);
   const safeWordCount = clampInt(wordCount, 0, 200, 0);
   const rawLongest = String(longest || "").toLowerCase().replace(/[^a-z]/g, "").slice(0, 18);
   let safeScore = 0;
@@ -1978,7 +2001,7 @@ async function submitDailyScore({ dateKey, score, wordCount, longest, name, avat
   }
 
   try {
-    await upsertMyProfile({ name: safeName, avatarId: safeAvatarId });
+    await upsertMyProfile({ name: safeName, avatarId: safeAvatarId, flair: safeFlair });
     const ref = doc(db, "dailyScores", dk, "entries", uid);
     const existing = await getDoc(ref);
     if (existing.exists()) {
@@ -2070,6 +2093,46 @@ async function fetchDailyLeaderboard(dateKey, maxEntries = 50) {
   }
 }
 
+async function checkFinalizedDailyWinner(dateKey) {
+  const dk = String(dateKey || "").trim();
+  if (!isValidDateKey(dk)) return { ok: false, dateKey: dk };
+  const session = await ensureAnonymousSession({ silent: true });
+  if (!session || !session.ok || !auth || !auth.currentUser || !db) {
+    return { ok: false, dateKey: dk, offline: true };
+  }
+  try {
+    const myUid = auth.currentUser.uid;
+    const q = query(collection(db, "dailyScores", dk, "entries"), orderBy("score", "desc"), limit(5));
+    const snap = await getDocs(q);
+    const rawList = [];
+    snap.forEach((d) => {
+      const data = d.data() || {};
+      const createdAtMs = (data.createdAt && typeof data.createdAt.toMillis === "function")
+        ? data.createdAt.toMillis()
+        : 0;
+      rawList.push({
+        uid: typeof data.uid === "string" && data.uid ? data.uid : d.id,
+        dateKey: typeof data.dateKey === "string" ? data.dateKey : dk,
+        score: Number(data.score) || 0,
+        wordCount: Number(data.wordCount) || 0,
+        longest: typeof data.longest === "string" ? data.longest : "",
+        createdAtMs
+      });
+    });
+    const preRanked = rankDailyEntries(rawList, myUid);
+    return {
+      ok: true,
+      dateKey: dk,
+      myUid,
+      myRank: preRanked.myRank,
+      isFirst: preRanked.myRank === 1,
+      topCount: preRanked.entries.length
+    };
+  } catch (_) {
+    return { ok: false, dateKey: dk };
+  }
+}
+
 function sortAndFilterOpenRooms(rooms, opts = {}) {
   const nowMs = opts.nowMs !== undefined ? Number(opts.nowMs) : Date.now();
   const myTz = opts.myTzOffsetMin !== undefined ? Number(opts.myTzOffsetMin) : new Date().getTimezoneOffset();
@@ -2106,6 +2169,7 @@ function sortAndFilterOpenRooms(rooms, opts = {}) {
       hostUid: String(r.hostUid || ""),
       hostName: typeof r.hostName === "string" ? r.hostName : "",
       hostAvatarId: typeof r.hostAvatarId === "string" ? r.hostAvatarId : "",
+      hostFlair: sanitizeFlair(r.hostFlair),
       status: r.status,
       roundStartAtMs,
       roundLeftSec,
@@ -2197,7 +2261,8 @@ async function hydrateOpenRooms(raw) {
     return {
       ...r,
       hostName: sanitizeName((prof && prof.name) || "Host"),
-      hostAvatarId: sanitizeAvatarId((prof && prof.avatarId) || "shiba_pup")
+      hostAvatarId: sanitizeAvatarId((prof && prof.avatarId) || "shiba_pup"),
+      hostFlair: sanitizeFlair(prof && prof.flair)
     };
   });
 }
@@ -2509,9 +2574,10 @@ function buildPlayersSig(list) {
       const subR = Number(p.submittedRound) || 0;
       const name = typeof p.name === "string" ? p.name : "";
       const avatarId = typeof p.avatarId === "string" ? p.avatarId : "";
+      const flair = sanitizeFlair(p.flair);
       const reaction = typeof p.reaction === "string" ? p.reaction : "";
       const reactionRound = Number(p.reactionRound) || 0;
-      return `${uid}:${subR}:${name}:${avatarId}:${reaction}:${reactionRound}`;
+      return `${uid}:${subR}:${name}:${avatarId}:${flair}:${reaction}:${reactionRound}`;
     })
     .filter(Boolean)
     .sort()
@@ -2530,10 +2596,11 @@ function buildPlayersFullSig(list) {
       const subR = Number(p.submittedRound) || 0;
       const name = typeof p.name === "string" ? p.name : "";
       const avatarId = typeof p.avatarId === "string" ? p.avatarId : "";
+      const flair = sanitizeFlair(p.flair);
       const reaction = typeof p.reaction === "string" ? p.reaction : "";
       const reactionRound = Number(p.reactionRound) || 0;
       const updatedMs = timestampMs(p.updatedAt);
-      return `${uid}:${roundNum}:${liveScore}:${liveWordCount}:${subR}:${name}:${avatarId}:${reaction}:${reactionRound}:${updatedMs}`;
+      return `${uid}:${roundNum}:${liveScore}:${liveWordCount}:${subR}:${name}:${avatarId}:${flair}:${reaction}:${reactionRound}:${updatedMs}`;
     })
     .filter(Boolean)
     .sort()
@@ -2795,6 +2862,7 @@ window.LiveParty = {
   resolveDailyEntriesWithProfiles,
   submitDailyScore,
   fetchDailyLeaderboard,
+  checkFinalizedDailyWinner,
   saveCloudBackup,
   fetchPartyPrefs,
   savePartyPrefs,

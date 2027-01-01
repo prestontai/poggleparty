@@ -547,7 +547,7 @@ function renderScoreboard(isLiveRefresh = false) {
   const isMultiplayer = players.length > 1;
   const waiting = isLiveRound && LiveRoomController.isWaitingForSubmissions();
   const dictReady = typeof Dictionary !== "undefined" && Dictionary.isReady();
-  const standingsSig = `${roundOutcome}::` + players.map(p => `${p.id}|${p.total}|${p.words.length}|${p.isPending ? 1 : 0}|${p.isForfeit ? 1 : 0}`).join(";");
+  const standingsSig = `${roundOutcome}::` + players.map(p => `${p.id}|${p.total}|${p.words.length}|${p.isPending ? 1 : 0}|${p.isForfeit ? 1 : 0}|${p.flair || ""}`).join(";");
   if (isLiveRefresh && !fromTally && standingsSig === lastScoreboardStandingsSig && els.podiumGrid && els.podiumGrid.querySelector("[data-podium-player-id]")) {
     updateLiveSyncWaitBanner(isLiveRound, waiting, dictReady, players);
     if (isLiveRound && typeof LiveRoomController.updateScoreboardButtons === "function") {
@@ -575,7 +575,7 @@ function renderScoreboard(isLiveRefresh = false) {
     ? (AchievementsStore.load().progress.hardWins || 0)
     : 0;
   const nextHardWinNum = beatHardBots ? prevHardWins + 1 : prevHardWins;
-  const isHardMilestone = beatHardBots && (nextHardWinNum === 1 || nextHardWinNum === 5 || nextHardWinNum === 10);
+  const isHardMilestone = beatHardBots && (nextHardWinNum === 1 || nextHardWinNum === 5 || nextHardWinNum === 10 || nextHardWinNum === 100);
   const hardBadgeEl = document.getElementById("hardWinBadge");
   if (hardBadgeEl) {
     if (isHardMilestone) {
@@ -583,7 +583,9 @@ function renderScoreboard(isLiveRefresh = false) {
         ? "🏆 CONGRATS! 1st Hard Mode Victory!"
         : nextHardWinNum === 5
           ? "🔥 CONGRATS! 5th Hard Mode Victory!"
-          : "👑 CONGRATS! 10th Hard Mode Victory — Grandmaster!";
+          : nextHardWinNum === 10
+            ? "⚔️ CONGRATS! 10th Hard Win — Wordsmith Flair Unlocked!"
+            : "⚔️ CONGRATS! 100th Hard Win — Mastermind Flair Unlocked!";
       hardBadgeEl.classList.remove("hidden");
     } else if (beatHardBots) {
       hardBadgeEl.textContent = `🏆 Hard Mode Defeated (Win #${nextHardWinNum})`;
@@ -774,9 +776,10 @@ function renderLiveTallyCard(isLiveRound, isLiveRefresh, botDiffLabel, isNoConte
   });
   els.podiumGrid.innerHTML = `
     <div data-live-tally-card="1" class="live-tally-card podium-slot-in shrink-0 rounded-2xl p-4 flex flex-col items-center text-center gap-3">
-      <div class="flex items-center gap-2">
+      <div class="flex items-center justify-center gap-2 flex-wrap">
         <span class="shrink-0">${AvatarStore.getInlineBadgeHtml("h-8 w-8")}</span>
         <span class="text-base font-black text-white">${escapeHtml(AvatarStore.getNickname())}</span>
+        ${typeof AvatarStore.renderFlairTitleHtml === "function" ? AvatarStore.renderFlairTitleHtml(AvatarStore.getFlair(), { compact: true }) : ""}
         <span class="rounded-md bg-[#32f58c] px-1.5 py-0.5 text-[9px] font-black uppercase text-[#170838]">YOU</span>
       </div>
       <div>
@@ -805,14 +808,15 @@ function renderLiveTallyCard(isLiveRound, isLiveRefresh, botDiffLabel, isNoConte
 function computeStandings(isLiveRound, outcome = "") {
   const liveHumanPlayers = isLiveRound ? LiveRoomController.getScoreboardPlayers() : [];
   const hasLiveSelf = liveHumanPlayers.some(p => p.isYou);
+  const myFlair = (typeof AvatarStore !== "undefined" && typeof AvatarStore.getFlair === "function") ? AvatarStore.getFlair() : "";
   const players = isLiveRound && hasLiveSelf
     ? [
         ...liveHumanPlayers,
-        ...State.bots.map(b => ({ id: b.id, name: b.name, avatar: b.avatar, isYou: false, isHuman: false, reaction: botReactionsMap.get(b.id) || "", words: Array.from(b.words) }))
+        ...State.bots.map(b => ({ id: b.id, name: b.name, avatar: b.avatar, flair: "", isYou: false, isHuman: false, reaction: botReactionsMap.get(b.id) || "", words: Array.from(b.words) }))
       ]
     : [
-        { id: "you", name: AvatarStore.getNickname(), avatar: AvatarStore.getInlineBadgeHtml("h-7 w-7"), isYou: true, isHuman: true, reaction: offlineMyReaction, words: Array.from(State.foundSet) },
-        ...State.bots.map(b => ({ id: b.id, name: b.name, avatar: b.avatar, isYou: false, isHuman: false, reaction: botReactionsMap.get(b.id) || "", words: Array.from(b.words) }))
+        { id: "you", name: AvatarStore.getNickname(), avatar: AvatarStore.getInlineBadgeHtml("h-7 w-7"), flair: myFlair, isYou: true, isHuman: true, reaction: offlineMyReaction, words: Array.from(State.foundSet) },
+        ...State.bots.map(b => ({ id: b.id, name: b.name, avatar: b.avatar, flair: "", isYou: false, isHuman: false, reaction: botReactionsMap.get(b.id) || "", words: Array.from(b.words) }))
       ];
 
   const isMultiplayer = players.length > 1;
@@ -868,14 +872,17 @@ function renderPodiumCards(players, opts) {
             ? "bg-gradient-to-b from-[#ff2e93] to-[#b91168] ring-2 ring-[#32f58c] shadow-[0_0_24px_rgba(50,245,140,0.45)]"
             : "podium-card-you-2nd ring-2 ring-[#32f58c] shadow-[0_0_22px_rgba(50,245,140,0.4)]")
         : "bg-gradient-to-b from-[#3b1b8c] to-[#23105c] opacity-95";
+    const flairTagHtml = (p.isHuman && p.flair && typeof AvatarStore !== "undefined" && typeof AvatarStore.renderFlairTitleHtml === "function")
+      ? AvatarStore.renderFlairTitleHtml(p.flair, { compact: true })
+      : "";
     const badgeHtml = p.isForfeit
       ? '<span class="rounded-md bg-[#32f58c] px-1.5 py-0.5 text-[9px] font-black uppercase text-[#170838]">YOU</span> <span class="rounded-md bg-rose-600/85 px-1.5 py-0.5 text-[9px] font-black uppercase text-white">FORFEIT</span>'
       : p.isYou
-        ? '<span class="rounded-md bg-[#32f58c] px-1.5 py-0.5 text-[9px] font-black uppercase text-[#170838]">YOU</span>'
+        ? `<span class="rounded-md bg-[#32f58c] px-1.5 py-0.5 text-[9px] font-black uppercase text-[#170838]">YOU</span>${flairTagHtml}`
         : (p.isHuman
-            ? (p.isHost
+            ? ((p.isHost
                 ? '<span class="rounded-md bg-[#ffe600]/25 px-1.5 py-0.5 text-[9px] font-bold uppercase text-[#ffe600]">Host</span>'
-                : '<span class="rounded-md bg-cyan-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-cyan-200">Player</span>')
+                : '<span class="rounded-md bg-cyan-400/20 px-1.5 py-0.5 text-[9px] font-bold uppercase text-cyan-200">Player</span>') + flairTagHtml)
             : `<span class="rounded-md bg-white/15 px-1.5 py-0.5 text-[9px] font-bold uppercase text-purple-200">${botDiffLabel} Bot</span>`);
     const cardDelayMs = (fromTally || (!isLiveRefresh && isPartyReveal))
       ? getBottomUpDelayMs(idx)
@@ -908,8 +915,8 @@ function renderPodiumCards(players, opts) {
     <div data-podium-player-id="${escapeHtml(p.id)}" ${p.isYou ? 'data-podium-card-you="1" ' : ""}class="podium-card ${slotCls} shrink-0 rounded-2xl ${cardStyle} overflow-hidden" ${slotStyle}>
       <button type="button" data-podium-toggle="${idx}" aria-expanded="${isExpanded ? "true" : "false"}" class="w-full p-2.5 sm:p-3 text-left hover:brightness-105 active:brightness-95 transition">
         <div class="flex items-center justify-between gap-2">
-          <div class="flex items-center gap-2 min-w-0">
-            <span class="text-xl shrink-0">${p.avatar}</span>
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="text-xl shrink-0 flex items-center">${p.avatar}</span>
             <div class="min-w-0">
               <div class="flex items-center gap-1.5 text-sm font-black text-white flex-wrap">
                 <span class="truncate">${escapeHtml(p.name)}</span>

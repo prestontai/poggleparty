@@ -366,7 +366,10 @@ const LiveRoomController = (() => {
     const avatarId = (typeof AvatarStore !== "undefined" && AvatarStore.getCurrent)
       ? AvatarStore.getCurrent().id
       : "shiba_pup";
-    return { name, avatarId };
+    const flair = (typeof AvatarStore !== "undefined" && AvatarStore.getFlair)
+      ? AvatarStore.getFlair()
+      : "";
+    return { name, avatarId, flair };
   }
 
   function getAvatarSvg(avatarId) {
@@ -377,16 +380,22 @@ const LiveRoomController = (() => {
   }
 
   function renderRosterPillsHtml(players, room, highlightUid = "") {
-    return players.map(p => `
-      <span class="inline-flex items-center gap-1 rounded-full border ${
+    const myUid = lpState.user ? lpState.user.uid : "";
+    return players.map(p => {
+      const isSelf = !!((highlightUid && p.uid === highlightUid) || (myUid && p.uid === myUid));
+      const effFlair = isSelf ? AvatarStore.getFlair() : (p.flair || "");
+      return `
+      <span class="inline-flex items-center gap-1.5 rounded-full border ${
         highlightUid && p.uid === highlightUid ? "hud-roster-pill is-you" : "border-white/15 bg-black/30"
-      } px-2 py-0.5 text-[11px] font-bold text-white">
-        <span class="inline-flex h-4 w-4 items-center justify-center overflow-hidden rounded-full">${getAvatarSvg(p.avatarId)}</span>
+      } pl-1 pr-2 py-0.5 text-[11px] font-bold text-white">
+        ${AvatarStore.renderAvatarHtml(p.avatarId, effFlair, { size: "sm" })}
         <span>${escapeHtml(p.name || "Player")}</span>
+        ${AvatarStore.renderFlairTitleHtml(effFlair, { compact: true })}
         ${room && p.uid === room.hostUid ? '<span class="text-[#ffe600]">👑</span>' : ""}
         ${renderStarBadgeHtml(getStars(p.uid))}
       </span>
-    `).join("");
+    `;
+    }).join("");
   }
 
   function showStatus(id, msg, isError = false) {
@@ -434,10 +443,11 @@ const LiveRoomController = (() => {
       return `
         <div class="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-[#170b42]/80 px-2.5 py-2">
           <div class="flex items-center gap-2 min-w-0">
-            <span class="flex h-7 w-7 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-[#2d0854]">${getAvatarSvg(r.hostAvatarId)}</span>
+            <span class="shrink-0">${AvatarStore.renderAvatarHtml(r.hostAvatarId, r.hostFlair || "", { size: "md" })}</span>
             <div class="min-w-0">
-              <div class="flex items-center gap-1.5 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                 <span class="truncate text-xs font-black text-white">${escapeHtml(r.hostName || "Host")}</span>
+                ${AvatarStore.renderFlairTitleHtml(r.hostFlair || "", { compact: true })}
                 <span class="shrink-0 rounded bg-white/10 px-1 py-0.5 text-[9px] font-bold text-[#ffe600] tabular-nums">${Number(r.humanCount) || 1}/${MAX_PLAYERS}</span>
               </div>
               <div class="flex items-center gap-1.5 min-w-0">
@@ -1298,13 +1308,20 @@ const LiveRoomController = (() => {
   function getLiveRosterEntries() {
     if (!isInRoom()) return [];
     const myUid = lpState.user ? lpState.user.uid : "";
-    return lpState.players.map(p => ({
-      uid: p.uid,
-      name: p.name || "Player",
-      avatar: `<span class="inline-flex h-4 w-4 items-center justify-center overflow-hidden rounded-full align-middle">${getAvatarSvg(p.avatarId)}</span>`,
-      pts: Number(p.roundNum) === State.liveRoundNum ? (Number(p.liveScore) || 0) : 0,
-      isYou: p.uid === myUid
-    }));
+    return lpState.players.map(p => {
+      const isYou = p.uid === myUid;
+      const effFlair = (isYou && typeof AvatarStore !== "undefined" && typeof AvatarStore.getFlair === "function")
+        ? AvatarStore.getFlair()
+        : (p.flair || "");
+      return {
+        uid: p.uid,
+        name: p.name || "Player",
+        avatar: AvatarStore.renderAvatarHtml(isYou ? AvatarStore.getCurrent().id : p.avatarId, effFlair, { size: "xs" }),
+        flair: effFlair,
+        pts: Number(p.roundNum) === State.liveRoundNum ? (Number(p.liveScore) || 0) : 0,
+        isYou
+      };
+    });
   }
 
   function getScoreboardPlayers() {
@@ -1347,12 +1364,13 @@ const LiveRoomController = (() => {
       const effectiveReaction = (isYou && activeRoundKey && localReactionState.roundKey === activeRoundKey)
         ? (localReactionState.reaction || "")
         : remoteReaction;
+      const effFlair = isYou ? AvatarStore.getFlair() : (p.flair || "");
+      const effAvatarId = isYou ? AvatarStore.getCurrent().id : p.avatarId;
       return {
         id: p.uid,
         name: isYou ? AvatarStore.getNickname() : (p.name || "Player"),
-        avatar: isYou
-          ? AvatarStore.getInlineBadgeHtml("h-7 w-7")
-          : `<span class="inline-flex h-7 w-7 items-center justify-center overflow-hidden rounded-full border border-white/25">${getAvatarSvg(p.avatarId)}</span>`,
+        avatar: AvatarStore.renderAvatarHtml(effAvatarId, effFlair, { size: "md" }),
+        flair: effFlair,
         isYou,
         isHuman: true,
         isHost: !!(lpState.room && p.uid === lpState.room.hostUid),
@@ -1751,7 +1769,8 @@ const LiveRoomController = (() => {
           botSkill: State.config.botSkill,
           isPublic: selectedRoomPublic,
           name: profile.name,
-          avatarId: profile.avatarId
+          avatarId: profile.avatarId,
+          flair: profile.flair || ""
         });
         if (!res.ok) {
           showStatus("partyAuthStatus", res.message || "Could not create room.", true);

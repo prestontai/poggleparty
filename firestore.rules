@@ -28,10 +28,11 @@ rules_version = '2';
 //
 // Subcollection: rooms/{roomCode}/players
 // Document ID: {playerUid} — authenticated player's UID
-// Fields (8-10 total, PII-free; no plaintext words stored here):
+// Fields (8-11 total, PII-free; no plaintext words stored here):
 //   - uid: string (required, immutable, matches document ID, 1-128 chars)
 //   - name: string (required, printable ASCII 1-10 chars excluding HTML/control/bidi, non-blank)
 //   - avatarId: string (required, ^[a-zA-Z0-9_-]{1,32}$)
+//   - flair: string (optional, enum: '' | 'hard_10' | 'hard_100' | 'daily_5' | 'daily_50')
 //   - roundNum: int (required, 0-999, <= parent room.boardNum)
 //   - liveScore: int (required, 0-99999, <= liveWordCount * 24)
 //   - liveWordCount: int (required, 0-400)
@@ -52,10 +53,11 @@ rules_version = '2';
 //
 // Collection: profiles
 // Document ID: {playerUid} — authenticated player's canonical display profile
-// Fields (4 total, PII-free):
+// Fields (4-5 total, PII-free):
 //   - uid: string (required, immutable, matches document ID, 1-128 chars)
 //   - name: string (required, printable ASCII 1-10 chars excluding HTML/control/bidi, non-blank)
 //   - avatarId: string (required, ^[a-zA-Z0-9_-]{1,32}$)
+//   - flair: string (optional, enum: '' | 'hard_10' | 'hard_100' | 'daily_5' | 'daily_50')
 //   - updatedAt: timestamp (required, equals request.time on create/update)
 //
 // Collection: dailyScores/{dateKey}/entries
@@ -144,7 +146,7 @@ rules_version = '2';
 //   - create:   Owner only & parent room member, zeroed stats (reaction omitted or ''/0)
 //   - update:   Owner only & parent room member, uid immutable, valid schema, updatedAt == request.time,
 //               and exactly one of 5 branches:
-//                 (1) Profile-only update (name, avatarId, updatedAt)
+//                 (1) Profile-only update (name, avatarId, flair, updatedAt)
 //                 (2) Clean round reset for a new boardNum (submittedRound < room.boardNum)
 //                 (3) Live score update during active round (submittedRound < room.boardNum,
 //                     within timerSec + 15s of roundStartAt)
@@ -255,9 +257,13 @@ service cloud.firestore {
         && timestamp.date(int(dateKey[0:4]), int(dateKey[5:7]), int(dateKey[8:10])) <= request.time + duration.value(24, 'h');
     }
 
+    function isValidFlair(val) {
+      return val is string && val in ['', 'hard_10', 'hard_100', 'daily_5', 'daily_50'];
+    }
+
     function isValidProfile(data, playerUid) {
       return data.keys().hasAll(['uid', 'name', 'avatarId', 'updatedAt'])
-        && data.keys().hasOnly(['uid', 'name', 'avatarId', 'updatedAt'])
+        && data.keys().hasOnly(['uid', 'name', 'avatarId', 'flair', 'updatedAt'])
         && data.uid is string
         && data.uid == playerUid
         && data.uid.size() >= 1 && data.uid.size() <= 128
@@ -266,6 +272,7 @@ service cloud.firestore {
         && data.name.trim().size() >= 1
         && data.avatarId is string
         && data.avatarId.matches('^[a-zA-Z0-9_-]{1,32}$')
+        && (!('flair' in data) || isValidFlair(data.flair))
         && data.updatedAt is timestamp;
     }
 
@@ -488,7 +495,7 @@ service cloud.firestore {
           'liveWordCount', 'submittedRound', 'updatedAt'
         ])
         && data.keys().hasOnly([
-          'uid', 'name', 'avatarId', 'roundNum', 'liveScore',
+          'uid', 'name', 'avatarId', 'flair', 'roundNum', 'liveScore',
           'liveWordCount', 'submittedRound', 'reaction', 'reactionRound', 'updatedAt'
         ])
         && data.uid is string
@@ -498,6 +505,7 @@ service cloud.firestore {
         && data.name.trim().size() >= 1
         && data.avatarId is string
         && data.avatarId.matches('^[a-zA-Z0-9_-]{1,32}$')
+        && (!('flair' in data) || isValidFlair(data.flair))
         && data.roundNum is int
         && data.roundNum >= 0 && data.roundNum <= 999
         && data.liveScore is int
@@ -638,12 +646,12 @@ service cloud.firestore {
     }
 
     function isPlayerProfileUpdate() {
-      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatarId', 'updatedAt']);
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(['name', 'avatarId', 'flair', 'updatedAt']);
     }
 
     function isPlayerCleanRoundReset(roomCode) {
       return request.resource.data.diff(resource.data).affectedKeys().hasOnly([
-          'name', 'avatarId', 'roundNum', 'liveScore', 'liveWordCount', 'submittedRound', 'updatedAt'
+          'name', 'avatarId', 'flair', 'roundNum', 'liveScore', 'liveWordCount', 'submittedRound', 'updatedAt'
         ])
         && resource.data.submittedRound < roomData(roomCode).boardNum
         && request.resource.data.liveScore == 0

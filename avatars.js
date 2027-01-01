@@ -176,14 +176,109 @@
         }
       ];
 
+      const FLAIR_KEY = "poggle_flair_v1";
+      const FLAIRS = {
+        hard_10:  { id: "hard_10",  track: "hard",  title: "Wordsmith",    req: "10 wins",  target: 10,  icon: "⚔️", hasFrame: false },
+        hard_100: { id: "hard_100", track: "hard",  title: "Mastermind",   req: "100 wins", target: 100, icon: "⚔️", hasFrame: true },
+        daily_5:  { id: "daily_5",  track: "daily", title: "Daily Champ",  req: "5× #1",    target: 5,   icon: "👑", hasFrame: false },
+        daily_50: { id: "daily_50", track: "daily", title: "Daily Legend", req: "50× #1",   target: 50,  icon: "👑", hasFrame: true }
+      };
+      const VALID_FLAIRS = Object.freeze(["", ...Object.keys(FLAIRS)]);
+
+      function sanitizeFlair(raw) {
+        const s = typeof raw === "string" ? raw : "";
+        return Object.prototype.hasOwnProperty.call(FLAIRS, s) ? s : "";
+      }
+
+      function getFlairMeta(flairId) {
+        const clean = sanitizeFlair(flairId);
+        return clean ? FLAIRS[clean] : null;
+      }
+
+      function getFlairProgress() {
+        try {
+          if (typeof AchievementsStore !== "undefined") {
+            if (typeof AchievementsStore.getFlairProgress === "function") {
+              const fp = AchievementsStore.getFlairProgress();
+              return {
+                hardWins: Math.max(0, Math.floor(Number(fp && fp.hardWins) || 0)),
+                dailyFinalFirsts: Math.max(0, Math.floor(Number(fp && fp.dailyFinalFirsts) || 0))
+              };
+            }
+            if (typeof AchievementsStore.load === "function") {
+              const data = AchievementsStore.load();
+              const p = (data && data.progress) || {};
+              const dates = Array.isArray(p.dailyFirstPlaceDates) ? p.dailyFirstPlaceDates : [];
+              return {
+                hardWins: Math.max(0, Math.floor(Number(p.hardWins) || 0)),
+                dailyFinalFirsts: dates.length
+              };
+            }
+          }
+        } catch (_) {}
+        return { hardWins: 0, dailyFinalFirsts: 0 };
+      }
+
+      function isFlairUnlocked(flairId) {
+        const clean = sanitizeFlair(flairId);
+        if (!clean) return true;
+        const meta = FLAIRS[clean];
+        const prog = getFlairProgress();
+        return meta.track === "hard"
+          ? prog.hardWins >= meta.target
+          : prog.dailyFinalFirsts >= meta.target;
+      }
+
       let currentId = "shiba_pup";
       try {
         const saved = localStorage.getItem(STORAGE_KEY);
         if (saved && AVATARS.some(a => a.id === saved)) currentId = saved;
       } catch (_) {}
 
+      let currentFlair = "";
+      try {
+        currentFlair = sanitizeFlair(localStorage.getItem(FLAIR_KEY));
+      } catch (_) {}
+
+      function getFlair() {
+        return isFlairUnlocked(currentFlair) ? currentFlair : "";
+      }
+
       function getCurrent() {
         return AVATARS.find(a => a.id === currentId) || AVATARS[0];
+      }
+
+      function getSvgById(id) {
+        const av = AVATARS.find(a => a.id === id) || AVATARS[0];
+        return av ? av.svg : "";
+      }
+
+      function escapeBadgeText(raw) {
+        return String(raw == null ? "" : raw)
+          .replace(/&/g, "&amp;")
+          .replace(/</g, "&lt;")
+          .replace(/>/g, "&gt;")
+          .replace(/"/g, "&quot;")
+          .replace(/'/g, "&#39;");
+      }
+
+      function renderAvatarHtml(avatarId, flairId = "", opts = {}) {
+        const validSizes = ["xs", "sm", "daily3", "md", "lg", "xl"];
+        const size = opts && validSizes.includes(opts.size) ? opts.size : "md";
+        const meta = getFlairMeta(flairId);
+        const cls = `pp-avatar-shell pp-av-${size}${meta ? ` pp-flair-${meta.id}${meta.hasFrame ? " has-frame" : ""}` : ""}`;
+        const crestHtml = meta
+          ? `<span class="pp-flair-crest" aria-hidden="true"><span>${meta.icon}</span></span>`
+          : "";
+        return `<span class="${cls}"><span class="pp-avatar-ring"></span><span class="pp-avatar-clip">${getSvgById(avatarId)}</span>${crestHtml}</span>`;
+      }
+
+      function renderFlairTitleHtml(flairId = "", opts = {}) {
+        const meta = getFlairMeta(flairId);
+        if (!meta) return "";
+        const compact = !!(opts && opts.compact);
+        const withIcon = opts && opts.withIcon !== undefined ? !!opts.withIcon : !compact;
+        return `<span class="pp-flair-tag pp-flair-tag-${meta.id}${compact ? " is-compact" : ""}">${withIcon ? `${meta.icon} ` : ""}${escapeBadgeText(meta.title)}</span>`;
       }
 
       function cleanRawNickname(raw) {
@@ -229,7 +324,7 @@
 
       function syncLiveProfile() {
         if (window.LiveParty && typeof window.LiveParty.updateMyProfile === "function") {
-          try { window.LiveParty.updateMyProfile({ name: currentNickname, avatarId: currentId }); } catch (_) {}
+          try { window.LiveParty.updateMyProfile({ name: currentNickname, avatarId: currentId, flair: getFlair() }); } catch (_) {}
         }
         if (typeof DailyLeaderboardUI !== "undefined" && typeof DailyLeaderboardUI.invalidateCache === "function") {
           try { DailyLeaderboardUI.invalidateCache(); } catch (_) {}
@@ -249,13 +344,105 @@
       }
 
       function renderEverywhere() {
-        const av = getCurrent();
+        const flair = getFlair();
         const lobbyEl = document.getElementById("lobbyAvatarPreview");
         const lobbyLabel = document.getElementById("lobbyAvatarLabel");
         const gameEl = document.getElementById("gameAvatarBadge");
-        if (lobbyEl) lobbyEl.innerHTML = av.svg;
+        if (lobbyEl) lobbyEl.innerHTML = renderAvatarHtml(currentId, flair, { size: "md" });
         if (lobbyLabel) lobbyLabel.textContent = currentNickname;
-        if (gameEl) gameEl.innerHTML = av.svg;
+        if (gameEl) gameEl.innerHTML = renderAvatarHtml(currentId, flair, { size: "lg" });
+        if (typeof LiveRoomController !== "undefined" && typeof LiveRoomController.isInRoom === "function" && LiveRoomController.isInRoom() && typeof LiveRoomController.renderUI === "function") {
+          LiveRoomController.renderUI();
+        }
+      }
+
+      function renderProfilePreview(nameOverride) {
+        const previewEl = document.getElementById("avatarProfilePreview");
+        if (!previewEl) return;
+        const flair = getFlair();
+        const displayName = nameOverride !== undefined
+          ? (cleanRawNickname(nameOverride) || currentNickname || "You")
+          : (currentNickname || "You");
+        previewEl.innerHTML = `
+          ${renderAvatarHtml(currentId, flair, { size: "xl" })}
+          <div class="min-w-0 flex flex-wrap items-center gap-2">
+            <span class="text-base font-black text-white truncate max-w-[160px]">${escapeBadgeText(displayName)}</span>
+            ${renderFlairTitleHtml(flair)}
+          </div>
+        `;
+      }
+
+      function renderFlairCardHtml(flairId, prog, activeFlair) {
+        const meta = FLAIRS[flairId];
+        const cur = meta.track === "hard" ? prog.hardWins : prog.dailyFinalFirsts;
+        const unlocked = cur >= meta.target;
+        const isActive = unlocked && activeFlair === flairId;
+        const pct = Math.min(100, Math.round((Math.min(cur, meta.target) / meta.target) * 100));
+        const subHtml = unlocked
+          ? `<div class="text-[10px] font-bold text-purple-100/75 truncate">${escapeBadgeText(meta.req)}</div>`
+          : `<div class="text-[10px] font-bold text-amber-200 tabular-nums truncate">🔒 ${cur}/${meta.target}</div>
+             <div class="pp-flair-prog"><div class="pp-flair-prog-fill" style="width:${pct}%"></div></div>`;
+        return `
+          <button type="button" data-flair-id="${meta.id}" ${unlocked ? "" : "disabled"} class="pp-flair-card${isActive ? " is-active" : ""}${unlocked ? "" : " is-locked"}">
+            ${renderAvatarHtml(currentId, meta.id, { size: "md" })}
+            <div class="min-w-0 flex-1">
+              <div class="flex items-center justify-between gap-1">
+                <span class="text-[11px] font-black text-white truncate">${escapeBadgeText(meta.title)}</span>
+                ${isActive ? '<span class="shrink-0 text-[11px] font-black text-[#ffe600]">✓</span>' : ""}
+              </div>
+              ${subHtml}
+            </div>
+          </button>
+        `;
+      }
+
+      let flairNoneWired = false;
+      function renderFlairSection() {
+        const noneBtn = document.getElementById("btnFlairNone");
+        const hardGrid = document.getElementById("hardFlairGrid");
+        const dailyGrid = document.getElementById("dailyFlairGrid");
+        if (!noneBtn && !hardGrid && !dailyGrid) return;
+        const prog = getFlairProgress();
+        const activeFlair = getFlair();
+        if (noneBtn) {
+          noneBtn.classList.toggle("is-active", !activeFlair);
+          if (!flairNoneWired) {
+            flairNoneWired = true;
+            noneBtn.addEventListener("click", () => {
+              setFlair("");
+              if (typeof AudioEngine !== "undefined") AudioEngine.tileSelect(2);
+              if (typeof HapticsEngine !== "undefined") HapticsEngine.trigger("select");
+            });
+          }
+        }
+        const bindGrid = (gridEl, ids) => {
+          if (!gridEl) return;
+          gridEl.innerHTML = ids.map(id => renderFlairCardHtml(id, prog, activeFlair)).join("");
+          gridEl.querySelectorAll("[data-flair-id]").forEach(btn => {
+            btn.addEventListener("click", () => {
+              if (btn.disabled) return;
+              setFlair(btn.dataset.flairId || "");
+              if (typeof AudioEngine !== "undefined") AudioEngine.tileSelect(3);
+              if (typeof HapticsEngine !== "undefined") HapticsEngine.trigger("select");
+            });
+          });
+        };
+        bindGrid(hardGrid, ["hard_10", "hard_100"]);
+        bindGrid(dailyGrid, ["daily_5", "daily_50"]);
+      }
+
+      function setFlair(rawId) {
+        const clean = sanitizeFlair(rawId);
+        if (clean && !isFlairUnlocked(clean)) return getFlair();
+        currentFlair = clean;
+        try { localStorage.setItem(FLAIR_KEY, currentFlair); } catch (_) {}
+        renderEverywhere();
+        const input = document.getElementById("nicknameInput");
+        renderProfilePreview(input && input.value.trim() ? input.value : undefined);
+        renderFlairSection();
+        syncLiveProfile();
+        if (typeof CloudBackup !== "undefined" && typeof CloudBackup.markDirty === "function") CloudBackup.markDirty("profile");
+        return currentFlair;
       }
 
       let nickWired = false;
@@ -277,6 +464,7 @@
           input.addEventListener("input", () => {
             if (input.value.length > 10) input.value = input.value.slice(0, 10);
             if (countEl) countEl.textContent = `${input.value.length}/10`;
+            renderProfilePreview(input.value.trim() ? input.value : "You");
             const raw = input.value;
             if (raw && cleanRawNickname(raw) !== raw.trim().replace(/\s+/g, " ")) {
               showPromptHint("Letters, numbers & basic symbols only (1–10 chars).");
@@ -315,6 +503,9 @@
 
       function renderModal() {
         syncNicknameInput();
+        const input = document.getElementById("nicknameInput");
+        renderProfilePreview(input && input.value.trim() ? input.value : undefined);
+        renderFlairSection();
         const grid = document.getElementById("avatarPickerGrid");
         if (!grid) return;
         grid.innerHTML = AVATARS.map(a => {
@@ -351,22 +542,24 @@
             try { localStorage.setItem(STORAGE_KEY, currentId); } catch (_) {}
             if (typeof CloudBackup !== "undefined" && typeof CloudBackup.markDirty === "function") CloudBackup.markDirty("profile");
             applyAvatarSelectionStyles(currentId);
-            const input = document.getElementById("nicknameInput");
+            renderFlairSection();
+            const inp = document.getElementById("nicknameInput");
+            renderProfilePreview(inp && inp.value.trim() ? inp.value : undefined);
             if (pendingPrompt && pendingPrompt.requireCustomName) {
-              const cleaned = input ? cleanRawNickname(input.value) : "";
+              const cleaned = inp ? cleanRawNickname(inp.value) : "";
               renderEverywhere();
               if (typeof AudioEngine !== "undefined") AudioEngine.tileSelect(3);
               if (typeof HapticsEngine !== "undefined") HapticsEngine.trigger("select");
               if (!cleaned || cleaned.toLowerCase() === "you") {
                 showPromptHint("Avatar picked! Now enter your name above and tap Done.");
-                if (input) try { input.focus(); } catch (_) {}
+                if (inp) try { inp.focus(); } catch (_) {}
               } else {
                 showPromptHint("Tap Done when ready!");
               }
               return;
             }
-            if (input && input.value.trim()) {
-              setNickname(input.value);
+            if (inp && inp.value.trim()) {
+              setNickname(inp.value);
             } else {
               syncLiveProfile();
               renderEverywhere();
@@ -375,11 +568,6 @@
             if (typeof HapticsEngine !== "undefined") HapticsEngine.trigger("select");
           });
         });
-      }
-
-      function getSvgById(id) {
-        const av = AVATARS.find(a => a.id === id) || AVATARS[0];
-        return av ? av.svg : "";
       }
 
       function openModal(opts = {}) {
@@ -431,12 +619,36 @@
         }
       }
 
-      function getInlineBadgeHtml(sizeClass = "h-7 w-7") {
-        const av = getCurrent();
-        return `<span class="inline-flex ${sizeClass} shrink-0 overflow-hidden rounded-full border-2 border-[#1e0338] align-middle">${av.svg}</span>`;
+      function getInlineBadgeHtml(sizeClass = "h-7 w-7", flairOverride) {
+        const sz = String(sizeClass || "");
+        const size = sz.includes("h-4") ? "xs"
+          : (sz.includes("h-6") ? "sm"
+          : (sz.includes("h-10") ? "lg"
+          : (sz.includes("h-12") ? "xl" : "md")));
+        const effFlair = flairOverride !== undefined ? sanitizeFlair(flairOverride) : getFlair();
+        return renderAvatarHtml(currentId, effFlair, { size });
       }
 
-      return { getCurrent, getSvgById, getNickname, hasCustomName, setNickname, renderEverywhere, openModal, closeModal, getInlineBadgeHtml };
+      return {
+        VALID_FLAIRS,
+        getCurrent,
+        getSvgById,
+        getNickname,
+        hasCustomName,
+        setNickname,
+        getFlair,
+        setFlair,
+        sanitizeFlair,
+        getFlairMeta,
+        isFlairUnlocked,
+        getFlairProgress,
+        renderAvatarHtml,
+        renderFlairTitleHtml,
+        renderEverywhere,
+        openModal,
+        closeModal,
+        getInlineBadgeHtml
+      };
     })();
 
 

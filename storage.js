@@ -80,11 +80,12 @@ const DailyStore = (() => {
             bestStreak: Number(parsed.bestStreak) || 0,
             lastDate: String(parsed.lastDate || ""),
             days: parsed.days && typeof parsed.days === "object" ? parsed.days : {},
-            syncedDates: parsed.syncedDates && typeof parsed.syncedDates === "object" ? parsed.syncedDates : {}
+            syncedDates: parsed.syncedDates && typeof parsed.syncedDates === "object" ? parsed.syncedDates : {},
+            lastFinalSweepDay: String(parsed.lastFinalSweepDay || "")
           }
-        : { streak: 0, bestStreak: 0, lastDate: "", days: {}, syncedDates: {} };
+        : { streak: 0, bestStreak: 0, lastDate: "", days: {}, syncedDates: {}, lastFinalSweepDay: "" };
     } catch (_) {
-      return { streak: 0, bestStreak: 0, lastDate: "", days: {}, syncedDates: {} };
+      return { streak: 0, bestStreak: 0, lastDate: "", days: {}, syncedDates: {}, lastFinalSweepDay: "" };
     }
   }
 
@@ -290,6 +291,63 @@ const DailyStore = (() => {
     }
   }
 
+  function isDateFinalizedGlobal(dateKey, nowMs) {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(dateKey || ""));
+    if (!m) return false;
+    const now = Number.isFinite(nowMs)
+      ? nowMs
+      : ((window.LiveParty && typeof window.LiveParty.getServerNowMs === "function")
+          ? window.LiveParty.getServerNowMs()
+          : Date.now());
+    const finalAtUtcMs = Date.UTC(Number(m[1]), Number(m[2]) - 1, Number(m[3])) + 36 * 3600 * 1000;
+    return now >= finalAtUtcMs;
+  }
+
+  function markDayFinalizedChecked(dateKey) {
+    if (!dateKey) return;
+    const data = load();
+    if (!data.days || !data.days[dateKey]) return;
+    if (!data.days[dateKey].finalChecked) {
+      data.days[dateKey].finalChecked = true;
+      save(data);
+      if (typeof CloudBackup !== "undefined" && typeof CloudBackup.markDirty === "function") CloudBackup.markDirty("daily");
+    }
+  }
+
+  function getUtcDayKey(nowMs) {
+    const now = Number.isFinite(nowMs)
+      ? nowMs
+      : ((window.LiveParty && typeof window.LiveParty.getServerNowMs === "function")
+          ? window.LiveParty.getServerNowMs()
+          : Date.now());
+    return new Date(now).toISOString().slice(0, 10);
+  }
+
+  function getLastFinalSweepDay() {
+    return load().lastFinalSweepDay || "";
+  }
+
+  function markFinalSweepDay(utcDayKey) {
+    const clean = /^\d{4}-\d{2}-\d{2}$/.test(String(utcDayKey || "")) ? String(utcDayKey) : getUtcDayKey();
+    const data = load();
+    if (data.lastFinalSweepDay !== clean) {
+      data.lastFinalSweepDay = clean;
+      save(data);
+      if (typeof CloudBackup !== "undefined" && typeof CloudBackup.markDirty === "function") CloudBackup.markDirty("daily");
+    }
+    return clean;
+  }
+
+  function getUncheckedFinalizedDateKeys(maxCount = 5, nowMs) {
+    const cap = Math.max(1, Math.floor(Number(maxCount) || 5));
+    const data = load();
+    const days = data.days && typeof data.days === "object" ? data.days : {};
+    return Object.keys(days)
+      .filter((k) => days[k] && !days[k].finalChecked && isDateFinalizedGlobal(k, nowMs))
+      .sort((a, b) => b.localeCompare(a))
+      .slice(0, cap);
+  }
+
   function exportData() {
     return load();
   }
@@ -297,6 +355,12 @@ const DailyStore = (() => {
   return {
     recordCompletion,
     setDayRank,
+    isDateFinalizedGlobal,
+    markDayFinalizedChecked,
+    getUtcDayKey,
+    getLastFinalSweepDay,
+    markFinalSweepDay,
+    getUncheckedFinalizedDateKeys,
     formatDayShort,
     formatDayLong,
     getPast7DateKeys,
@@ -951,9 +1015,25 @@ const AchievementsStore = (() => {
         dailyRankSubmits: 0,
         dailyTop10Finishes: 0,
         dailyTop3Finishes: 0,
-        dailyFirstPlaces: 0
+        dailyFirstPlaces: 0,
+        dailyFirstPlaceDates: []
       }
     };
+  }
+
+  function sanitizeDateKeyList(raw) {
+    if (!Array.isArray(raw)) return [];
+    const seen = new Set();
+    const out = [];
+    for (let i = 0; i < raw.length; i++) {
+      const k = typeof raw[i] === "string" ? raw[i].trim() : "";
+      if (/^\d{4}-\d{2}-\d{2}$/.test(k) && !seen.has(k)) {
+        seen.add(k);
+        out.push(k);
+      }
+    }
+    out.sort();
+    return out;
   }
 
   function load() {
@@ -961,9 +1041,11 @@ const AchievementsStore = (() => {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return defaultData();
       const parsed = JSON.parse(raw);
+      const merged = { ...defaultData().progress, ...(parsed.progress || {}) };
+      merged.dailyFirstPlaceDates = sanitizeDateKeyList(merged.dailyFirstPlaceDates);
       return {
         unlocked: parsed.unlocked || {},
-        progress: { ...defaultData().progress, ...(parsed.progress || {}) }
+        progress: merged
       };
     } catch (_) {
       return defaultData();
@@ -1180,19 +1262,46 @@ const AchievementsStore = (() => {
     return Math.max(0, Number(def.metric(p)) || 0) / t;
   }
 
-  function evaluateDailyRank({ rank } = {}) {
+  function getFlairProgress() {
+    const p = load().progress;
+    const dates = Array.isArray(p.dailyFirstPlaceDates) ? p.dailyFirstPlaceDates : [];
+    return {
+      hardWins: Math.max(0, Math.floor(Number(p.hardWins) || 0)),
+      dailyFinalFirsts: dates.length
+    };
+  }
+
+  function evaluateDailyRank({ dateKey = "", rank, isFinalized = false } = {}) {
     const r = Number(rank) || 0;
     if (r < 1) return [];
     const data = load();
     const p = data.progress;
+    let flairProgressChanged = false;
     p.dailyRankSubmits = Math.max(p.dailyRankSubmits, 1);
     if (r <= 10) p.dailyTop10Finishes = Math.max(p.dailyTop10Finishes, 1);
     if (r <= 3) p.dailyTop3Finishes = Math.max(p.dailyTop3Finishes, 1);
-    if (r === 1) p.dailyFirstPlaces = Math.max(p.dailyFirstPlaces, 1);
-    return unlockAndSave(data);
+    if (r === 1) {
+      p.dailyFirstPlaces = Math.max(p.dailyFirstPlaces, 1);
+      const dk = String(dateKey || "").trim();
+      if (isFinalized && /^\d{4}-\d{2}-\d{2}$/.test(dk)) {
+        const list = sanitizeDateKeyList(p.dailyFirstPlaceDates);
+        if (!list.includes(dk)) {
+          list.push(dk);
+          list.sort();
+          p.dailyFirstPlaceDates = list;
+          p.dailyFirstPlaces = Math.max(p.dailyFirstPlaces, list.length);
+          flairProgressChanged = true;
+        }
+      }
+    }
+    const newly = unlockAndSave(data);
+    if (flairProgressChanged && typeof AvatarStore !== "undefined" && typeof AvatarStore.renderEverywhere === "function") {
+      AvatarStore.renderEverywhere();
+    }
+    return newly;
   }
 
-  return { load, evaluateRound, evaluateDailyRank, renderDockCount, renderScreen, setFilter };
+  return { load, evaluateRound, evaluateDailyRank, getFlairProgress, renderDockCount, renderScreen, setFilter };
 })();
 
 // =========================================================================
@@ -1270,7 +1379,8 @@ const DailyLeaderboardUI = (() => {
       return {
         ...e,
         name: (prof && prof.name) || "Player",
-        avatarId: (prof && prof.avatarId) || "shiba_pup"
+        avatarId: (prof && prof.avatarId) || "shiba_pup",
+        flair: AvatarStore.sanitizeFlair(prof && prof.flair)
       };
     });
   }
@@ -1360,6 +1470,7 @@ const DailyLeaderboardUI = (() => {
       const displayAvatarId = (isMe && typeof AvatarStore !== "undefined" && typeof AvatarStore.getCurrent === "function")
         ? AvatarStore.getCurrent().id
         : (e.avatarId || "shiba_pup");
+      const displayFlair = isMe ? AvatarStore.getFlair() : AvatarStore.sanitizeFlair(e.flair);
       const rankLabel = rank === 1 ? "🥇" : rank === 2 ? "🥈" : rank === 3 ? "🥉" : `#${rank}`;
       const rowCls = isMe
         ? "border-[#32f58c] bg-[#32f58c]/15"
@@ -1367,13 +1478,14 @@ const DailyLeaderboardUI = (() => {
       const longestText = e.longest ? ` · ${escapeHtml(String(e.longest).toUpperCase())}` : "";
       return `
         <div ${isMe ? 'data-daily-me="1" ' : ""}class="flex items-center justify-between gap-2 rounded-xl border ${rowCls} px-2.5 py-1.5">
-          <div class="flex items-center gap-2 min-w-0">
+          <div class="flex items-center gap-2.5 min-w-0">
             <span class="w-8 shrink-0 text-center text-xs sm:text-sm font-black tabular-nums ${rank <= 3 ? "text-base leading-none" : "text-purple-200"}">${rankLabel}</span>
-            <span class="flex h-6 w-6 shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/20 bg-[#2d0854]">${getAvatarSvg(displayAvatarId)}</span>
+            <span class="shrink-0 flex items-center">${AvatarStore.renderAvatarHtml(displayAvatarId, displayFlair, { size: "sm" })}</span>
             <div class="min-w-0">
-              <div class="flex items-center gap-1 min-w-0">
+              <div class="flex items-center gap-1.5 min-w-0 flex-wrap">
                 <span class="truncate text-xs sm:text-sm font-black ${isMe ? "text-[#32f58c]" : "text-white"}">${escapeHtml(displayName)}</span>
                 ${isMe ? '<span class="shrink-0 rounded bg-[#32f58c] px-1 py-0.5 text-[8px] font-black uppercase text-[#170838]">YOU</span>' : ""}
+                ${AvatarStore.renderFlairTitleHtml(displayFlair, { compact: true })}
               </div>
               <div class="truncate text-[10px] font-semibold text-purple-200/80">${Number(e.wordCount) || 0} words${longestText}</div>
             </div>
@@ -1425,6 +1537,7 @@ const DailyLeaderboardUI = (() => {
           const avatarId = (isMe && typeof AvatarStore !== "undefined" && typeof AvatarStore.getCurrent === "function")
             ? AvatarStore.getCurrent().id
             : ((e && e.avatarId) || "shiba_pup");
+          const flair = isMe ? AvatarStore.getFlair() : AvatarStore.sanitizeFlair(e && e.flair);
           const score = Number(e && e.score) || 0;
           const medal = medals[idx] || `#${idx + 1}`;
           return `
@@ -1433,7 +1546,7 @@ const DailyLeaderboardUI = (() => {
             }">
               <div class="flex items-center gap-2 min-w-0">
                 <span class="daily-top3-medal">${medal}</span>
-                <span class="daily-top3-avatar flex shrink-0 items-center justify-center overflow-hidden rounded-full border border-white/25 bg-[#2d0854]">${getAvatarSvg(avatarId)}</span>
+                <span class="shrink-0 flex items-center">${AvatarStore.renderAvatarHtml(avatarId, flair, { size: "daily3" })}</span>
                 <span class="daily-top3-name truncate font-black ${isMe ? "text-[#32f58c]" : "text-white"}">${escapeHtml(name)}</span>
                 ${isMe ? '<span class="shrink-0 rounded bg-[#32f58c]/20 px-1 py-0.5 text-[9px] font-black uppercase text-[#32f58c]">YOU</span>' : ""}
               </div>
@@ -1486,13 +1599,15 @@ const DailyLeaderboardUI = (() => {
     if (!rec || DailyStore.isDateSynced(dateKey)) return;
     const name = (typeof AvatarStore !== "undefined" && AvatarStore.getNickname) ? AvatarStore.getNickname() : "You";
     const avatarId = (typeof AvatarStore !== "undefined" && AvatarStore.getCurrent) ? AvatarStore.getCurrent().id : "shiba_pup";
+    const flair = (typeof AvatarStore !== "undefined" && AvatarStore.getFlair) ? AvatarStore.getFlair() : "";
     const subRes = await window.LiveParty.submitDailyScore({
       dateKey,
       score: Number(rec.firstScore) || 0,
       wordCount: Number(rec.words) || 0,
       longest: String(rec.longest || ""),
       name,
-      avatarId
+      avatarId,
+      flair
     });
     if (subRes && subRes.ok) {
       DailyStore.markDateSynced(dateKey);
@@ -1525,6 +1640,12 @@ const DailyLeaderboardUI = (() => {
           if (res.myRank > 0) {
             DailyStore.setDayRank(dk, res.myRank);
           }
+          if (DailyStore.isDateFinalizedGlobal(dk)) {
+            DailyStore.markDayFinalizedChecked(dk);
+            if (res.myRank > 0 && typeof AchievementsStore !== "undefined" && typeof AchievementsStore.evaluateDailyRank === "function") {
+              AchievementsStore.evaluateDailyRank({ dateKey: dk, rank: res.myRank, totalPlayers: res.total, isFinalized: true });
+            }
+          }
           if (dk === getDateKeyForTab("today")) {
             updateLobbyBadgeFromCache(dk);
           }
@@ -1545,10 +1666,65 @@ const DailyLeaderboardUI = (() => {
     fetchAndCache(getDateKeyForTab("today"), { submitFirst: true, forceRefresh: false }).catch(() => {});
   }
 
+  let finalSweepInFlight = null;
+
+  function syncFinalizedWinnersOncePerDay({ force = false } = {}) {
+    if (finalSweepInFlight) return finalSweepInFlight;
+    if (typeof navigator !== "undefined" && navigator.onLine === false) {
+      return Promise.resolve({ ok: false, skipped: "offline" });
+    }
+    const hasLightCheck = !!(window.LiveParty && typeof window.LiveParty.checkFinalizedDailyWinner === "function");
+    const hasFullCheck = !!(window.LiveParty && typeof window.LiveParty.fetchDailyLeaderboard === "function");
+    if (!hasLightCheck && !hasFullCheck) {
+      return Promise.resolve({ ok: false, skipped: "not-ready" });
+    }
+    const utcDay = DailyStore.getUtcDayKey();
+    if (!force && DailyStore.getLastFinalSweepDay() === utcDay) {
+      return Promise.resolve({ ok: true, skipped: "cached-today", checked: 0 });
+    }
+    const keys = DailyStore.getUncheckedFinalizedDateKeys(5);
+    if (!keys.length) {
+      DailyStore.markFinalSweepDay(utcDay);
+      return Promise.resolve({ ok: true, checked: 0 });
+    }
+    const promise = (async () => {
+      let allOk = true;
+      let checked = 0;
+      for (const dk of keys) {
+        try {
+          const res = hasLightCheck
+            ? await window.LiveParty.checkFinalizedDailyWinner(dk)
+            : await fetchAndCache(dk, { submitFirst: false, forceRefresh: false });
+          if (res && res.ok) {
+            checked++;
+            if (res.myRank > 0) DailyStore.setDayRank(dk, res.myRank);
+            if ((res.isFirst || res.myRank === 1) && typeof AchievementsStore !== "undefined" && typeof AchievementsStore.evaluateDailyRank === "function") {
+              AchievementsStore.evaluateDailyRank({ dateKey: dk, rank: 1, totalPlayers: res.topCount || res.total || 1, isFinalized: true });
+            }
+            DailyStore.markDayFinalizedChecked(dk);
+          } else {
+            allOk = false;
+          }
+        } catch (_) {
+          allOk = false;
+        }
+      }
+      if (allOk && DailyStore.getUncheckedFinalizedDateKeys(1).length === 0) {
+        DailyStore.markFinalSweepDay(utcDay);
+      }
+      return { ok: allOk, checked };
+    })().finally(() => {
+      if (finalSweepInFlight === promise) finalSweepInFlight = null;
+    });
+    finalSweepInFlight = promise;
+    return promise;
+  }
+
   const past7InFlight = new Set();
 
   function syncPast7Ranks() {
     if (!window.LiveParty || typeof window.LiveParty.fetchDailyLeaderboard !== "function") return;
+    syncFinalizedWinnersOncePerDay().catch(() => {});
     const today = getDateKeyForTab("today");
     const yesterday = DailyStore.getYesterdayDateKey();
     const keys = DailyStore.getPast7DateKeys();
@@ -1556,7 +1732,9 @@ const DailyLeaderboardUI = (() => {
       if (k === today || past7SyncedKeys.has(k) || past7InFlight.has(k)) return;
       const rec = DailyStore.getDayRecord(k);
       if (!rec) return;
-      if (!rec.rank || k === yesterday) {
+      const finalized = DailyStore.isDateFinalizedGlobal(k);
+      if (finalized && rec.finalChecked && rec.rank > 0) return;
+      if ((finalized && !rec.finalChecked) || !rec.rank || k === yesterday) {
         past7InFlight.add(k);
         fetchAndCache(k, { submitFirst: false, forceRefresh: false })
           .then((res) => {
@@ -1826,6 +2004,7 @@ const DailyLeaderboardUI = (() => {
     refreshLobbySelfName,
     prefetchToday,
     syncPast7Ranks,
+    syncFinalizedWinnersOncePerDay,
     renderScoreboardWindow,
     syncAndLoadForScoreboard,
     openModal,
@@ -1949,9 +2128,13 @@ const CloudBackup = (() => {
     const nick = typeof AvatarStore !== "undefined" && typeof AvatarStore.getNickname === "function"
       ? AvatarStore.getNickname()
       : "You";
+    const flair = typeof AvatarStore !== "undefined" && typeof AvatarStore.getFlair === "function"
+      ? AvatarStore.getFlair()
+      : "";
     const profile = {
       name: String(nick || "You"),
       avatarId: av && av.id ? String(av.id) : "shiba_pup",
+      flair: String(flair || ""),
       updatedAt: meta.profileUpdatedAt || 0
     };
     const prefs = {

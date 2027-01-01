@@ -1934,9 +1934,12 @@
       };
       const botEntries = State.bots.map(bot => ({ id: bot.id, name: bot.name, avatar: bot.avatar, pts: computeBotPts(bot), isYou: false }));
       const youPts = State.foundWords.reduce((s, item) => s + item.pts, 0);
+      const youAvatarHtml = (typeof AvatarStore !== "undefined" && typeof AvatarStore.renderAvatarHtml === "function" && typeof AvatarStore.getCurrent === "function")
+        ? AvatarStore.renderAvatarHtml(AvatarStore.getCurrent().id, AvatarStore.getFlair ? AvatarStore.getFlair() : "", { size: "xs" })
+        : "🎮";
       const entries = liveHumanPlayers.length
         ? [...liveHumanPlayers.map(p => ({ ...p, id: p.uid, pts: p.isYou ? youPts : p.pts })), ...botEntries]
-        : [{ id: "local_you", name: AvatarStore.getNickname(), avatar: "🎮", pts: youPts, isYou: true }, ...botEntries];
+        : [{ id: "local_you", name: AvatarStore.getNickname(), avatar: youAvatarHtml, pts: youPts, isYou: true }, ...botEntries];
       entries.sort((a, b) => b.pts - a.pts || (b.isYou ? 1 : 0) - (a.isYou ? 1 : 0));
       const topPts = entries.length ? entries[0].pts : 0;
       lastPartyRosterCount = entries.length;
@@ -1972,7 +1975,7 @@
         : "grid grid-flow-col auto-cols-fr gap-1.5 w-full";
 
       els.partyRoster.innerHTML = entries.map((p, idx) => {
-        const crown = idx === 0 && topPts > 0 ? "👑" : "";
+        const crown = idx === 0 && topPts > 0 ? '<span class="shrink-0 text-[10px]" aria-label="Leading">👑</span>' : "";
         const stars = (State.isLiveRound && typeof LiveRoomController !== "undefined" && p.id)
           ? LiveRoomController.getStars(p.id)
           : 0;
@@ -1980,12 +1983,12 @@
         const pillCls = p.isYou ? "hud-roster-pill is-you" : "hud-roster-pill";
         return `
           <div class="flex min-w-0 items-center justify-between gap-1 rounded-full ${pillCls} px-2 py-1 text-[11px] font-extrabold shadow-sm">
-            <span class="flex min-w-0 items-center gap-1 truncate">
-              <span class="shrink-0">${crown || p.avatar}</span>
+            <span class="flex min-w-0 items-center gap-1.5 truncate">
+              <span class="shrink-0 flex items-center">${p.avatar}</span>
               <span class="truncate">${escapeHtml(p.name)}</span>
               ${starHtml}
             </span>
-            <span class="shrink-0 tabular-nums font-black ${p.isYou ? "text-[#32f58c]" : "text-[#ffe600]"}">${p.pts}</span>
+            <span class="shrink-0 flex items-center gap-0.5 tabular-nums font-black ${p.isYou ? "text-[#32f58c]" : "text-[#ffe600]"}">${crown}${p.pts}</span>
           </div>
         `;
       }).join("");
@@ -2945,10 +2948,20 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v108";
+    const APP_VERSION = "v109";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v109",
+        date: "Jan 1, 2027",
+        title: "Profile Flair Crests & Frames",
+        items: [
+          "Equip optional bragging-rights flair in Profile & Avatar: Wordsmith (10 Hard bot wins) and Mastermind (100 Hard bot wins) with Obsidian Sword crests, plus Daily Champ (5× #1) and Daily Legend (50× #1) with Blue Crown crests",
+          "Top-tier flairs unlock a shared rotating ice-blue prestige frame that appears everywhere your avatar shows",
+          "Daily #1 counts finalized days once finished across all timezones"
+        ]
+      },
       {
         version: "v108",
         date: "Jan 1, 2027",
@@ -3484,6 +3497,13 @@
       }
       showScreen("lobby");
       LiveRoomController.consumeUrlParamsOnBoot();
+      const maybeSyncFinalizedDaily = () => {
+        if (typeof DailyLeaderboardUI !== "undefined" && typeof DailyLeaderboardUI.syncFinalizedWinnersOncePerDay === "function") {
+          DailyLeaderboardUI.syncFinalizedWinnersOncePerDay().catch(() => {});
+        }
+      };
+      maybeSyncFinalizedDaily();
+      window.addEventListener("poggle:liveparty-ready", maybeSyncFinalizedDaily, { once: true });
       requestAnimationFrame(() => document.documentElement.classList.remove("app-booting"));
       // Intentionally do not pushState on boot; armNavGuardFromGesture arms on first trusted gesture.
       if ("serviceWorker" in navigator && (window.location.protocol === "https:" || window.location.hostname === "localhost")) {

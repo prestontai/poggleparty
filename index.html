@@ -91,14 +91,14 @@
   }
   </script>
   <link rel="manifest" href="./manifest.json" />
-  <link rel="stylesheet" href="./tailwind.css?v=v108" />
+  <link rel="stylesheet" href="./tailwind.css?v=v109" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://www.gstatic.com" crossorigin />
   <link rel="preconnect" href="https://firestore.googleapis.com" crossorigin />
   <link rel="preconnect" href="https://identitytoolkit.googleapis.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@600;700&family=Nunito:wght@600;700;800;900&family=Inter:wght@600;700;800&display=swap" rel="stylesheet" />
-  <link rel="stylesheet" href="./styles.css?v=v108" />
+  <link rel="stylesheet" href="./styles.css?v=v109" />
   <script>
     document.documentElement.classList.add("app-booting");
     setTimeout(function () { document.documentElement.classList.remove("app-booting"); }, 1200);
@@ -155,7 +155,7 @@
         <div class="flex items-center justify-between gap-2 pb-2">
           <h2 class="font-display flex items-center gap-2 text-lg font-bold tracking-wide text-white sm:text-2xl leading-none min-w-0 truncate"><span id="lobbySeasonEmoji" class="seasonal-bob hidden shrink-0"></span><span class="truncate">Lobby</span></h2>
           <button id="btnOpenAvatarPicker" title="Choose Cartoon Avatar" aria-label="Choose Cartoon Avatar" class="shrink-0 group flex items-center gap-1.5 rounded-full border-2 border-[#ffe600]/80 bg-[#2d0854] p-0.5 pr-2.5 shadow-md hover:scale-105 active:scale-95 transition">
-            <span id="lobbyAvatarPreview" class="flex h-7 w-7 sm:h-8 sm:w-8 items-center justify-center overflow-hidden rounded-full bg-[#1e3545]"></span>
+            <span id="lobbyAvatarPreview" class="inline-flex shrink-0 items-center justify-center"></span>
             <span id="lobbyAvatarLabel" class="max-w-[76px] truncate text-[11px] font-extrabold text-[#ffe600]">You</span>
           </button>
         </div>
@@ -435,7 +435,7 @@
               </button>
             </div>
             <div class="flex items-center justify-center">
-              <div id="gameAvatarBadge" aria-label="Your Avatar" class="flex h-10 w-10 items-center justify-center overflow-hidden rounded-full border-[3px] border-[#431259] bg-gradient-to-b from-[#3b6b78] to-[#1e3545] shadow-md"></div>
+              <div id="gameAvatarBadge" aria-label="Your Avatar" class="flex h-10 w-10 items-center justify-center"></div>
             </div>
             <div class="flex items-center justify-end">
               <button id="btnGameMenu" title="Game Menu" aria-label="Game Menu" class="pp-pill-btn flex h-9 w-10 items-center justify-center rounded-full">
@@ -831,16 +831,14 @@
     <div id="avatarPickerModal" class="hidden fixed inset-0 z-[60] flex items-center justify-center bg-black/80 p-3">
       <div class="bp-card w-full max-w-sm max-h-[90vh] overflow-y-auto rounded-3xl p-4 space-y-3">
         <div class="flex items-center justify-between border-b border-white/10 pb-2">
-          <div>
-            <h2 class="font-display text-lg font-black text-[#ffe600]">Profile &amp; Avatar</h2>
-            <p class="text-[11px] font-semibold text-purple-200/80">Shows in Lobby, Gameplay &amp; Scoreboard</p>
-          </div>
+          <h2 class="font-display text-lg font-black text-[#ffe600]">Profile &amp; Avatar</h2>
           <button id="btnCloseAvatarPicker" aria-label="Close Profile" class="min-h-[38px] min-w-[38px] rounded-lg border border-white/15 bg-white/10 px-3 py-1.5 text-xs font-extrabold text-white hover:bg-white/20">✕</button>
         </div>
         <div id="avatarPromptBanner" class="hidden rounded-xl border border-[#32f58c]/50 bg-[#0c7e40]/35 px-3 py-2 text-center text-xs font-extrabold text-[#32f58c]"></div>
+        <div id="avatarProfilePreview" class="pp-flair-preview"></div>
         <div class="rounded-2xl border border-white/15 bg-black/25 p-2.5">
           <div class="mb-1 flex items-center justify-between">
-            <label for="nicknameInput" class="text-[10px] font-extrabold uppercase tracking-wider text-purple-200">Nickname (1–10 chars)</label>
+            <label for="nicknameInput" class="text-[10px] font-extrabold uppercase tracking-wider text-purple-200">Nickname</label>
             <span id="nicknameCharCount" class="text-[10px] font-bold text-slate-300 tabular-nums">0/10</span>
           </div>
           <div class="flex items-center gap-2">
@@ -850,6 +848,20 @@
           <div id="avatarPromptHint" aria-live="polite" class="hidden mt-1.5 text-[11px] font-bold text-amber-300"></div>
         </div>
         <div id="avatarPickerGrid" class="grid grid-cols-3 gap-2"></div>
+        <div id="flairPickerSection" class="border-t border-white/10 pt-2.5 space-y-2">
+          <div class="flex items-center justify-between gap-2">
+            <span class="text-[11px] font-extrabold uppercase tracking-wider text-[#ffe600]">Flair</span>
+            <button id="btnFlairNone" type="button" data-flair-id="" class="pp-flair-none-btn">None</button>
+          </div>
+          <div class="space-y-1">
+            <div class="text-[11px] font-extrabold text-slate-100">⚔️ Hard Bots</div>
+            <div id="hardFlairGrid" class="pp-flair-grid"></div>
+          </div>
+          <div class="space-y-1">
+            <div class="text-[11px] font-extrabold text-sky-200">👑 Daily #1</div>
+            <div id="dailyFlairGrid" class="pp-flair-grid"></div>
+          </div>
+        </div>
       </div>
     </div>
 
@@ -907,7 +919,7 @@
             <span class="flex items-center gap-1.5">
               <span>📋</span>
               <span>What's New</span>
-              <span id="settingsVersionBadge" class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#ffe600]">v108</span>
+              <span id="settingsVersionBadge" class="rounded-md bg-white/15 px-1.5 py-0.5 text-[10px] font-black text-[#ffe600]">v109</span>
               <span id="patchNotesNewBadge" class="hidden rounded-md bg-[#32f58c] px-1.5 py-0.5 text-[9px] font-black uppercase text-[#170838]">NEW</span>
             </span>
             <span id="patchNotesChev" class="text-[11px] opacity-80 transition-transform duration-200">▾</span>
@@ -1096,16 +1108,16 @@
       </div>
     </div>
 
-  <script src="./data.js?v=v108"></script>
-  <script src="./audio.js?v=v108"></script>
-  <script src="./avatars.js?v=v108"></script>
-  <script src="./qr.js?v=v108"></script>
-  <script src="./engine.js?v=v108"></script>
-  <script src="./storage.js?v=v108"></script>
-  <script src="./themes.js?v=v108"></script>
-  <script src="./live-room.js?v=v108"></script>
-  <script src="./scoreboard.js?v=v108"></script>
-  <script src="./app.js?v=v108"></script>
-  <script type="module" src="./multiplayer.js?v=v108"></script>
+  <script src="./data.js?v=v109"></script>
+  <script src="./audio.js?v=v109"></script>
+  <script src="./avatars.js?v=v109"></script>
+  <script src="./qr.js?v=v109"></script>
+  <script src="./engine.js?v=v109"></script>
+  <script src="./storage.js?v=v109"></script>
+  <script src="./themes.js?v=v109"></script>
+  <script src="./live-room.js?v=v109"></script>
+  <script src="./scoreboard.js?v=v109"></script>
+  <script src="./app.js?v=v109"></script>
+  <script type="module" src="./multiplayer.js?v=v109"></script>
 </body>
 </html>

@@ -708,6 +708,138 @@ def run_e2e_checks(base_url: str) -> None:
                 f"Expected lobby nickname 'SmokeTest' preserved, got '{page.locator('#lobbyAvatarLabel').inner_text()}'"
             )
 
+            # Bragging Rights Flair: locked fresh state, UTC+36h Daily #1 finalization & dedupe, unlock & equip preview
+            flair_check = page.evaluate(
+                """() => {
+                  const beforeKey = localStorage.getItem("poggle_party_achievements_v1");
+                  const beforeFlair = localStorage.getItem("poggle_flair_v1");
+                  try {
+                    const beforeMs = Date.UTC(2026, 0, 1) + 36 * 3600 * 1000 - 1000;
+                    const atMs = Date.UTC(2026, 0, 1) + 36 * 3600 * 1000;
+                    const boundaryOk =
+                      DailyStore.isDateFinalizedGlobal("2026-01-01", beforeMs) === false &&
+                      DailyStore.isDateFinalizedGlobal("2026-01-01", atMs) === true;
+
+                    AchievementsStore.evaluateDailyRank({ dateKey: "2026-12-30", rank: 1, isFinalized: false });
+                    const unfinLen = AchievementsStore.getFlairProgress().dailyFinalFirsts;
+                    AchievementsStore.evaluateDailyRank({ dateKey: "2026-12-20", rank: 1, isFinalized: true });
+                    AchievementsStore.evaluateDailyRank({ dateKey: "2026-12-20", rank: 1, isFinalized: true });
+                    const finLen = AchievementsStore.getFlairProgress().dailyFinalFirsts;
+
+                    AvatarStore.openModal();
+                    const previewVisible = !!document.getElementById("avatarProfilePreview");
+                    const noneActive = document.getElementById("btnFlairNone").classList.contains("is-active");
+                    const ids = ["hard_10", "hard_100", "daily_5", "daily_50"];
+                    const lockedOk = ids.every(id => {
+                      const btn = document.querySelector(`[data-flair-id="${id}"]`);
+                      return btn && btn.disabled;
+                    });
+                    const txt = document.getElementById("flairPickerSection").textContent || "";
+                    const labelsOk = txt.includes("Wordsmith") && txt.includes("Mastermind") && txt.includes("Daily Champ") && txt.includes("Daily Legend");
+                    AvatarStore.closeModal();
+
+                    // Seed 100 Hard wins & 50 finalized Daily #1 dates, verify unlock + equip
+                    const dates50 = Array.from({ length: 50 }, (_, i) => {
+                      const d = new Date(Date.UTC(2026, 0, 1 + i));
+                      return d.toISOString().slice(0, 10);
+                    });
+                    localStorage.setItem("poggle_party_achievements_v1", JSON.stringify({
+                      unlocked: {},
+                      progress: { hardWins: 100, dailyFirstPlaces: 50, dailyFirstPlaceDates: dates50 }
+                    }));
+                    AvatarStore.openModal();
+                    const unlockedOk = ids.every(id => {
+                      const btn = document.querySelector(`[data-flair-id="${id}"]`);
+                      return btn && !btn.disabled;
+                    });
+                    document.querySelector('[data-flair-id="hard_100"]').click();
+                    const equippedInPreview = !!document.querySelector('#avatarProfilePreview .pp-flair-hard_100.has-frame')
+                      && (document.getElementById("avatarProfilePreview").textContent || "").includes("Mastermind");
+                    const equippedInLobby = !!document.querySelector('#lobbyAvatarPreview .pp-flair-hard_100.has-frame');
+                    const equippedInGame = !!document.querySelector('#gameAvatarBadge .pp-flair-hard_100.has-frame');
+                    document.getElementById("btnFlairNone").click();
+                    const clearedOk = AvatarStore.getFlair() === "" && !document.querySelector('#lobbyAvatarPreview .pp-flair-crest');
+                    AvatarStore.closeModal();
+
+                    return { boundaryOk, unfinLen, finLen, previewVisible, noneActive, lockedOk, labelsOk, unlockedOk, equippedInPreview, equippedInLobby, equippedInGame, clearedOk };
+                  } finally {
+                    if (beforeKey === null) localStorage.removeItem("poggle_party_achievements_v1");
+                    else localStorage.setItem("poggle_party_achievements_v1", beforeKey);
+                    if (beforeFlair === null) localStorage.removeItem("poggle_flair_v1");
+                    else localStorage.setItem("poggle_flair_v1", beforeFlair);
+                    AvatarStore.setFlair("");
+                    AvatarStore.renderEverywhere();
+                    AchievementsStore.renderDockCount();
+                  }
+                }"""
+            )
+            assert flair_check["boundaryOk"], f"Unexpected Daily finalization boundary: {flair_check}"
+            assert flair_check["unfinLen"] == 0 and flair_check["finLen"] == 1, f"Daily #1 dedupe failed: {flair_check}"
+            assert flair_check["previewVisible"] and flair_check["noneActive"] and flair_check["lockedOk"] and flair_check["labelsOk"], (
+                f"Flair picker initial state failed: {flair_check}"
+            )
+            assert flair_check["unlockedOk"] and flair_check["equippedInPreview"] and flair_check["equippedInLobby"] and flair_check["equippedInGame"] and flair_check["clearedOk"], (
+                f"Flair unlock/equip/clear failed: {flair_check}"
+            )
+
+            sweep_check = page.evaluate(
+                """async () => {
+                  const prevDaily = localStorage.getItem("poggle_daily_meta_v1");
+                  const prevAch = localStorage.getItem("poggle_party_achievements_v1");
+                  const origLp = window.LiveParty;
+                  const origOnlineDesc = Object.getOwnPropertyDescriptor(navigator, "onLine");
+                  try {
+                    const validOk = Array.isArray(AvatarStore.VALID_FLAIRS) && AvatarStore.VALID_FLAIRS.includes("hard_100");
+                    const today = getTodayDateKey();
+                    localStorage.setItem("poggle_daily_meta_v1", JSON.stringify({
+                      streak: 1,
+                      bestStreak: 1,
+                      lastDate: today,
+                      lastFinalSweepDay: "",
+                      syncedDates: {},
+                      days: {
+                        "2026-06-15": { firstScore: 70, bestScore: 70, words: 18, longest: "quartz" },
+                        "2026-06-10": { firstScore: 60, bestScore: 60, words: 15, longest: "zebra", finalChecked: true },
+                        [today]: { firstScore: 50, bestScore: 50, words: 12, longest: "word" }
+                      }
+                    }));
+                    localStorage.setItem("poggle_party_achievements_v1", JSON.stringify({ unlocked: {}, progress: { dailyFirstPlaceDates: [] } }));
+                    const unchecked = DailyStore.getUncheckedFinalizedDateKeys(5);
+                    const keysOk = unchecked.length === 1 && unchecked[0] === "2026-06-15";
+
+                    let calls = 0;
+                    window.LiveParty = {
+                      ...(origLp || {}),
+                      getServerNowMs: () => Date.now(),
+                      checkFinalizedDailyWinner: async (dk) => {
+                        calls++;
+                        return { ok: true, dateKey: dk, myUid: "u1", myRank: 1, isFirst: true, topCount: 3 };
+                      }
+                    };
+                    const r1 = await DailyLeaderboardUI.syncFinalizedWinnersOncePerDay();
+                    const r2 = await DailyLeaderboardUI.syncFinalizedWinnersOncePerDay();
+                    const credited = AchievementsStore.getFlairProgress().dailyFinalFirsts === 1;
+                    const checkedFlag = !!(DailyStore.getDayRecord("2026-06-15") || {}).finalChecked;
+                    const cachedDay = DailyStore.getLastFinalSweepDay() === DailyStore.getUtcDayKey();
+                    return { validOk, keysOk, calls, r1, r2, credited, checkedFlag, cachedDay };
+                  } finally {
+                    window.LiveParty = origLp;
+                    if (origOnlineDesc) Object.defineProperty(navigator, "onLine", origOnlineDesc);
+                    if (prevDaily === null) localStorage.removeItem("poggle_daily_meta_v1");
+                    else localStorage.setItem("poggle_daily_meta_v1", prevDaily);
+                    if (prevAch === null) localStorage.removeItem("poggle_party_achievements_v1");
+                    else localStorage.setItem("poggle_party_achievements_v1", prevAch);
+                    DailyStore.renderLobbyBadge();
+                    AchievementsStore.renderDockCount();
+                  }
+                }"""
+            )
+            assert sweep_check["validOk"] and sweep_check["keysOk"] and sweep_check["calls"] == 1 and sweep_check["r1"].get("checked") == 1 and sweep_check["r2"].get("skipped") == "cached-today" and sweep_check["credited"] and sweep_check["checkedFlag"] and sweep_check["cachedDay"], (
+                f"Once-a-day Daily finalization sweep failed: {sweep_check}"
+            )
+            styles_css_text = (find_repo_root() / "styles.css").read_text(encoding="utf-8")
+            assert ".daily-top3-avatar" not in styles_css_text, "Dead .daily-top3-avatar CSS should be removed"
+
             page.click("#btnOpenSettings")
             assert_visible(page, "#settingsModal")
             page.click('#settingsSfxStyleGroup [data-sfx-style="creamy"]')
@@ -992,6 +1124,39 @@ def run_e2e_checks(base_url: str) -> None:
             page.click("#newAchBanner")
             assert_hidden(page, "#newAchBanner")
             assert "SmokeTest" in (page.locator("#podiumGrid").text_content() or ""), "Expected 'SmokeTest' in podium"
+            podium_flair_check = page.evaluate(
+                """() => {
+                  const beforeAch = localStorage.getItem("poggle_party_achievements_v1");
+                  const beforeFlair = localStorage.getItem("poggle_flair_v1");
+                  try {
+                    const parsed = beforeAch ? JSON.parse(beforeAch) : { unlocked: {}, progress: {} };
+                    parsed.progress = { ...(parsed.progress || {}), hardWins: 100 };
+                    localStorage.setItem("poggle_party_achievements_v1", JSON.stringify(parsed));
+                    AvatarStore.setFlair("hard_100");
+                    renderPartyRoster();
+                    renderScoreboard(false);
+                    const rosterOk = !!document.querySelector('#partyRoster .pp-flair-hard_100.has-frame');
+                    const youCard = document.querySelector('#podiumGrid [data-podium-card-you="1"]');
+                    const youOk = !!(youCard && youCard.querySelector('.pp-flair-hard_100.has-frame') && youCard.querySelector('.pp-flair-tag-hard_100') && (youCard.textContent || "").includes("Mastermind"));
+                    const botCards = Array.from(document.querySelectorAll('#podiumGrid .podium-card:not([data-podium-card-you="1"])'));
+                    const botsClean = botCards.length >= 1 && botCards.every(c => !c.querySelector('.pp-flair-tag') && !c.querySelector('.pp-flair-crest'));
+                    return { rosterOk, youOk, botsClean, botCount: botCards.length };
+                  } finally {
+                    if (beforeAch === null) localStorage.removeItem("poggle_party_achievements_v1");
+                    else localStorage.setItem("poggle_party_achievements_v1", beforeAch);
+                    if (beforeFlair === null) localStorage.removeItem("poggle_flair_v1");
+                    else localStorage.setItem("poggle_flair_v1", beforeFlair);
+                    AvatarStore.setFlair("");
+                    renderPartyRoster();
+                    renderScoreboard(false);
+                    AvatarStore.renderEverywhere();
+                    AchievementsStore.renderDockCount();
+                  }
+                }"""
+            )
+            assert podium_flair_check["rosterOk"] and podium_flair_check["youOk"] and podium_flair_check["botsClean"], (
+                f"Expected Mastermind flair on self and none on bots: {podium_flair_check}"
+            )
             for vw, vh in ((390, 685), (430, 750)):
                 page.set_viewport_size({"width": vw, "height": vh})
                 page.wait_for_timeout(120)

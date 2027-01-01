@@ -1767,10 +1767,6 @@
       font-size: clamp(0.95rem, 2.05dvh, 1.15rem);
       line-height: 1;
     }
-    .daily-top3-avatar {
-      width: clamp(24px, 3.4dvh, 30px);
-      height: clamp(24px, 3.4dvh, 30px);
-    }
     .daily-top3-name {
       font-size: clamp(0.76rem, 1.55dvh, 0.9rem);
       line-height: 1.15;
@@ -1997,9 +1993,8 @@
         max-height: 46px;
         padding: 4px 9px;
       }
-      .daily-top3-avatar {
-        width: 24px;
-        height: 24px;
+      .pp-av-daily3 {
+        --pp-av-sz: 24px;
       }
       .daily-lobby-rank-footer {
         font-size: 10.5px;
@@ -2153,9 +2148,19 @@
         width: 18px;
         font-size: 13px;
       }
-      .daily-top3-avatar {
-        width: 20px;
-        height: 20px;
+      .pp-av-daily3 {
+        --pp-av-sz: 20px;
+        --pp-ring-w: 1.5px;
+      }
+      .pp-av-daily3.has-frame {
+        --pp-ring-w: 2.2px;
+      }
+      .pp-av-daily3 .pp-flair-crest {
+        width: 12px;
+        height: 12px;
+        font-size: 7px;
+        right: -3px;
+        bottom: -2px;
       }
       .daily-top3-name,
       .daily-top3-score {
@@ -2289,9 +2294,8 @@
       .daily-week-cell {
         min-height: clamp(56px, 7.6dvh, 72px);
       }
-      .daily-top3-avatar {
-        width: 30px;
-        height: 30px;
+      .pp-av-daily3 {
+        --pp-av-sz: 30px;
       }
       .daily-top3-name,
       .daily-top3-score {
@@ -2616,7 +2620,271 @@
       .btn-spinner {
         animation-duration: 1.8s;
       }
+      .pp-avatar-shell.has-frame,
+      .pp-avatar-shell.has-frame .pp-avatar-ring::before {
+        animation: none !important;
+      }
     }
+
+    /* =========================================================================
+       BRAGGING RIGHTS FLAIR — AVATAR SHELL, CRESTS, BLUE FRAME & PICKER UI
+       ========================================================================= */
+    @keyframes ppSpinRing {
+      to { transform: rotate(360deg); }
+    }
+    @keyframes ppHaloPulse {
+      0%, 100% { filter: drop-shadow(0 0 5px rgba(56, 189, 248, 0.72)); }
+      50% { filter: drop-shadow(0 0 11px rgba(147, 197, 253, 0.96)); }
+    }
+
+    .pp-avatar-shell {
+      position: relative;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      border-radius: 9999px;
+      overflow: visible;
+      vertical-align: middle;
+      width: var(--pp-av-sz, 32px);
+      height: var(--pp-av-sz, 32px);
+    }
+    .pp-av-xs { --pp-av-sz: 20px; --pp-ring-w: 1.5px; }
+    .pp-av-sm { --pp-av-sz: 26px; --pp-ring-w: 2px; }
+    .pp-av-daily3 { --pp-av-sz: clamp(24px, 3.4dvh, 30px); --pp-ring-w: 2px; }
+    .pp-av-md { --pp-av-sz: 32px; --pp-ring-w: 2px; }
+    .pp-av-lg { --pp-av-sz: 40px; --pp-ring-w: 2.5px; }
+    .pp-av-xl { --pp-av-sz: 52px; --pp-ring-w: 2.5px; }
+
+    .pp-avatar-ring {
+      position: absolute;
+      inset: 0;
+      border-radius: 9999px;
+      overflow: hidden;
+      background: rgba(255, 255, 255, 0.28);
+    }
+    #gameAvatarBadge .pp-avatar-shell:not(.has-frame) .pp-avatar-ring {
+      background: #431259;
+    }
+    .pp-avatar-clip {
+      position: relative;
+      z-index: 1;
+      width: calc(100% - var(--pp-ring-w, 2px) * 2);
+      height: calc(100% - var(--pp-ring-w, 2px) * 2);
+      border-radius: 9999px;
+      overflow: hidden;
+      background: #1e3545;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+    .pp-avatar-clip svg,
+    .pp-avatar-clip img {
+      width: 100%;
+      height: 100%;
+      display: block;
+      object-fit: cover;
+    }
+
+    .pp-avatar-shell.has-frame {
+      --pp-ring-w: 3px;
+      animation: ppHaloPulse 2.4s ease-in-out infinite;
+    }
+    .pp-av-xs.has-frame { --pp-ring-w: 2.2px; }
+    .pp-av-lg.has-frame { --pp-ring-w: 3.5px; }
+    .pp-av-xl.has-frame { --pp-ring-w: 4.2px; }
+    .pp-avatar-shell.has-frame .pp-avatar-ring::before {
+      content: "";
+      position: absolute;
+      inset: -38%;
+      background: conic-gradient(from 0deg, #e0f2fe 0deg, #38bdf8 65deg, #2563eb 145deg, #93c5fd 215deg, #fef9c3 275deg, #0ea5e9 325deg, #e0f2fe 360deg);
+      animation: ppSpinRing 3.8s linear infinite;
+    }
+
+    .pp-flair-crest {
+      position: absolute;
+      z-index: 3;
+      right: -3px;
+      bottom: -3px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 9999px;
+      line-height: 1;
+      user-select: none;
+      pointer-events: none;
+    }
+    .pp-av-xs .pp-flair-crest { width: 12px; height: 12px; font-size: 7px; right: -3px; bottom: -2px; }
+    .pp-av-sm .pp-flair-crest,
+    .pp-av-daily3 .pp-flair-crest { width: 15px; height: 15px; font-size: 8.5px; right: -3px; bottom: -3px; }
+    .pp-av-md .pp-flair-crest { width: 17px; height: 17px; font-size: 9.5px; right: -4px; bottom: -3px; }
+    .pp-av-lg .pp-flair-crest { width: 20px; height: 20px; font-size: 11px; right: -4px; bottom: -3px; }
+    .pp-av-xl .pp-flair-crest { width: 24px; height: 24px; font-size: 13px; right: -4px; bottom: -3px; }
+
+    .pp-flair-hard_10 .pp-flair-crest {
+      background: radial-gradient(circle at 35% 30%, #2d3142 0%, #0b0c14 66%, #030408 100%);
+      border: 1.6px solid #38bdf8;
+      box-shadow: 0 0 6px rgba(56, 189, 248, 0.55), 0 1px 4px rgba(0, 0, 0, 0.75);
+    }
+    .pp-flair-hard_10 .pp-flair-crest > span {
+      filter: drop-shadow(0 0 2px rgba(186, 230, 253, 0.9));
+    }
+    .pp-flair-hard_100 .pp-flair-crest {
+      background: radial-gradient(circle at 35% 30%, #2d3142 0%, #0b0c14 66%, #030408 100%);
+      border: 1.8px solid #e0f2fe;
+      box-shadow: 0 0 9px rgba(56, 189, 248, 0.95), 0 1px 4px rgba(0, 0, 0, 0.8);
+    }
+    .pp-flair-hard_100 .pp-flair-crest > span {
+      filter: drop-shadow(0 0 2.5px rgba(224, 242, 254, 0.95));
+    }
+    .pp-flair-daily_5 .pp-flair-crest {
+      background: linear-gradient(155deg, #3b82f6 0%, #1d4ed8 100%);
+      border: 1.6px solid #fde047;
+      box-shadow: 0 1px 4px rgba(0, 0, 0, 0.55);
+    }
+    .pp-flair-daily_50 .pp-flair-crest {
+      background: linear-gradient(155deg, #e0f2fe 0%, #0284c7 52%, #1d4ed8 100%);
+      border: 1.8px solid #fef9c3;
+      box-shadow: 0 0 9px rgba(56, 189, 248, 0.92), 0 1px 4px rgba(0, 0, 0, 0.55);
+    }
+
+    .pp-flair-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      flex-shrink: 0;
+      border-radius: 6px;
+      padding: 1px 6px;
+      font-size: 10px;
+      font-weight: 900;
+      line-height: 1.3;
+      letter-spacing: 0.01em;
+      white-space: nowrap;
+    }
+    .pp-flair-tag.is-compact {
+      padding: 1px 5px;
+      font-size: 9px;
+      line-height: 1.25;
+    }
+    .pp-flair-tag-hard_10 {
+      background: linear-gradient(135deg, #070a14, #0f2952);
+      color: #bae6fd;
+      border: 1px solid rgba(56, 189, 248, 0.72);
+    }
+    .pp-flair-tag-hard_100 {
+      background: linear-gradient(135deg, #070a14, #0369a1);
+      color: #e0f2fe;
+      border: 1px solid #7dd3fc;
+    }
+    .pp-flair-tag-daily_5 {
+      background: linear-gradient(135deg, #2563eb, #1e3a8a);
+      color: #fef08a;
+      border: 1px solid rgba(253, 224, 71, 0.55);
+    }
+    .pp-flair-tag-daily_50 {
+      background: linear-gradient(135deg, #0284c7, #1e40af);
+      color: #fef9c3;
+      border: 1px solid rgba(186, 230, 253, 0.75);
+    }
+
+    .pp-flair-preview {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      border-radius: 16px;
+      border: 1.5px solid rgba(255, 255, 255, 0.14);
+      background: rgba(0, 0, 0, 0.26);
+      padding: 10px 12px;
+    }
+    .pp-flair-none-btn {
+      padding: 3px 10px;
+      border-radius: 9999px;
+      font-size: 11px;
+      font-weight: 800;
+      border: 1.5px solid rgba(255, 255, 255, 0.22);
+      background: rgba(0, 0, 0, 0.28);
+      color: #e2e8f0;
+      cursor: pointer;
+      transition: border-color 120ms ease, background 120ms ease, color 120ms ease;
+    }
+    .pp-flair-none-btn.is-active {
+      border-color: #ffe600;
+      background: rgba(255, 230, 0, 0.18);
+      color: #ffe600;
+    }
+    .pp-flair-grid {
+      display: grid;
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      gap: 6px;
+    }
+    .pp-flair-card {
+      width: 100%;
+      min-width: 0;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 7px 8px;
+      border-radius: 14px;
+      border: 2px solid rgba(255, 255, 255, 0.15);
+      background: rgba(0, 0, 0, 0.28);
+      color: #ffffff;
+      text-align: left;
+      cursor: pointer;
+      transition: transform 110ms ease, border-color 140ms ease, background 140ms ease;
+    }
+    .pp-flair-card:active:not(:disabled) {
+      transform: scale(0.98);
+    }
+    .pp-flair-card.is-active {
+      border-color: #ffe600;
+      background: rgba(255, 230, 0, 0.14);
+      box-shadow: 0 0 0 2px rgba(255, 230, 0, 0.35);
+    }
+    .pp-flair-card.is-locked {
+      opacity: 0.58;
+      cursor: not-allowed;
+    }
+    .pp-flair-prog {
+      height: 4px;
+      border-radius: 9999px;
+      background: rgba(255, 255, 255, 0.16);
+      overflow: hidden;
+      margin-top: 3px;
+    }
+    .pp-flair-prog-fill {
+      height: 100%;
+      border-radius: 9999px;
+      background: linear-gradient(90deg, #32f58c, #ffe600);
+    }
+
+    .hud-roster-pill {
+      overflow: visible;
+    }
+    .party-roster-scroll {
+      padding-top: 3px;
+      padding-bottom: 3px;
+    }
+
+    #avatarPickerModal > .bp-card {
+      padding: clamp(11px, 1.8dvh, 16px);
+    }
+    #avatarPickerModal .pp-flair-preview {
+      padding: clamp(7px, 1.1dvh, 10px) 12px;
+    }
+    #avatarPickerModal .pp-av-xl {
+      --pp-av-sz: clamp(42px, 6.2dvh, 52px);
+    }
+    #avatarPickerGrid {
+      gap: clamp(5px, 0.85dvh, 8px);
+    }
+    #avatarPickerGrid [data-avatar-id] {
+      padding: clamp(4px, 0.65dvh, 6px);
+    }
+    #avatarPickerGrid [data-avatar-id] > span:first-child {
+      width: clamp(2.35rem, 5.8dvh, 3rem);
+      height: clamp(2.35rem, 5.8dvh, 3rem);
+    }
+
 
 
 
