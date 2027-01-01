@@ -1106,21 +1106,43 @@ def run_e2e_checks(base_url: str) -> None:
             bot_robot_ok = page.evaluate(
                 """() => {
                   const btns = Array.from(document.querySelectorAll('#liveReactionButtons [data-reaction-id]'));
-                  const barOk = btns.length === 4 && !btns.some(b => b.dataset.reactionId === "robot");
-                  const metaOk = getReactionMetaSafe("robot")?.emoji === "🤖";
-                  const bot = { id: "bot1", total: 42 };
-                  const sample = [bot, { id: "you", total: 35 }];
+                  const barOk = btns.length === 4
+                    && !btns.some(b => b.dataset.reactionId === "robot" || b.dataset.reactionId === "question");
+                  const metaOk = getReactionMetaSafe("robot")?.emoji === "🤖"
+                    && getReactionMetaSafe("question")?.emoji === "❓";
+                  const p2Close = [{ id: "b1", total: 42 }, { id: "b2", total: 40 }];
+                  const p2Mid = [{ id: "b1", total: 42 }, { id: "b2", total: 34 }];
+                  const p2Blowout = [{ id: "b1", total: 50 }, { id: "b2", total: 20 }];
+                  const p3 = [{ id: "b1", total: 50 }, { id: "b2", total: 40 }, { id: "b3", total: 30 }];
+                  const p4 = [{ id: "b1", total: 50 }, { id: "b2", total: 42 }, { id: "b3", total: 36 }, { id: "b4", total: 25 }];
                   let sawRobot = false;
-                  for (let i = 0; i < 30; i++) {
-                    if (pickBotReaction(bot, 0, sample, "s" + i) === "robot") {
-                      sawRobot = true;
-                      break;
+                  let sawSmirk = false;
+                  for (let i = 0; i < 200; i++) {
+                    const seed = "s" + i;
+                    // Forfeit & No Contest: all bots emit "question" regardless of rank
+                    for (let r = 0; r < 3; r++) {
+                      if (pickBotReaction(p3[r], r, p3, seed, "forfeit") !== "question") return false;
+                      if (pickBotReaction(p3[r], r, p3, seed, "no_contest") !== "question") return false;
                     }
+                    // #1 normal: never tired/angry; can still emit robot and smirk
+                    const top = pickBotReaction(p2Close[0], 0, p2Close, seed, "");
+                    if (top === "tired" || top === "angry") return false;
+                    if (top === "robot") sawRobot = true;
+                    if (top === "smirk") sawSmirk = true;
+                    // Non-#1 across 2P/3P/4P gaps: never smirk
+                    if (pickBotReaction(p2Close[1], 1, p2Close, seed, "") === "smirk") return false;
+                    if (pickBotReaction(p2Mid[1], 1, p2Mid, seed, "") === "smirk") return false;
+                    if (pickBotReaction(p2Blowout[1], 1, p2Blowout, seed, "") === "smirk") return false;
+                    if (pickBotReaction(p3[1], 1, p3, seed, "") === "smirk") return false;
+                    if (pickBotReaction(p3[2], 2, p3, seed, "") === "smirk") return false;
+                    if (pickBotReaction(p4[1], 1, p4, seed, "") === "smirk") return false;
+                    if (pickBotReaction(p4[2], 2, p4, seed, "") === "smirk") return false;
+                    if (pickBotReaction(p4[3], 3, p4, seed, "") === "smirk") return false;
                   }
-                  return barOk && metaOk && sawRobot;
+                  return barOk && metaOk && sawRobot && sawSmirk;
                 }"""
             )
-            assert bot_robot_ok, "Expected human reaction bar to stay 4 emojis (no robot) and bots to be able to emit 🤖"
+            assert bot_robot_ok, "Expected bot reaction rules: 4 human emojis only, forfeit/no_contest=❓, #1 never tired/angry, non-#1 never smirk"
             page.click("#newAchBanner")
             assert_hidden(page, "#newAchBanner")
             assert "SmokeTest" in (page.locator("#podiumGrid").text_content() or ""), "Expected 'SmokeTest' in podium"
@@ -1215,6 +1237,13 @@ def run_e2e_checks(base_url: str) -> None:
             assert "👑" in bot0_txt, f"Expected crown on top bot card on forfeit, got '{bot0_txt}'"
             assert "FORFEIT" in you_last_txt and "Forfeited" in you_last_txt and "👑" not in you_last_txt, (
                 f"Expected YOU sorted last with FORFEIT badge and no crown, got '{you_last_txt}'"
+            )
+            page.wait_for_function(
+                """() => {
+                  const botBadges = Array.from(document.querySelectorAll('#podiumGrid .podium-card:not([data-podium-card-you="1"]) [data-podium-reaction]'));
+                  return botBadges.length === 2 && botBadges.every(b => (b.textContent || "").trim() === "❓");
+                }""",
+                timeout=5000,
             )
             forfeit_hist_ok = page.evaluate(
                 """() => {

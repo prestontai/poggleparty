@@ -36,7 +36,8 @@ const botReactionsMap = new Map();
 let botReactionTimers = [];
 let botReactionsScheduledSig = "";
 const BOT_ONLY_REACTIONS = [
-  { id: "robot", emoji: "🤖", label: "Beep boop!" }
+  { id: "robot", emoji: "🤖", label: "Beep boop!" },
+  { id: "question", emoji: "❓", label: "Huh?" }
 ];
 const LIVE_TALLY_MIN_MS = 1350;
 const LIVE_TALLY_CAP_MS = 2500;
@@ -75,13 +76,13 @@ function pickBotReaction(botPlayer, rankIdx, players, seedKey, outcome = "") {
     hash = Math.imul(hash, 16777619) >>> 0;
   }
   const roll = hash % 100;
-  if (outcome === "no_contest") return roll < 40 ? "tired" : (roll < 75 ? "laugh" : "robot");
+  if (outcome === "forfeit" || outcome === "no_contest") return "question";
   const gap = players.length >= 2 ? (players[0].total - players[1].total) : 0;
   if (rankIdx === 0) return roll < 50 ? "smirk" : (roll < 75 ? "robot" : "laugh");
   if (rankIdx === 1 && players.length >= 2 && gap <= 4) return roll < 50 ? "angry" : (roll < 80 ? "tired" : "robot");
   if (rankIdx === players.length - 1 && players.length >= 3) return roll < 40 ? "tired" : (roll < 70 ? "angry" : (roll < 85 ? "laugh" : "robot"));
   if (players.length >= 2 && gap >= 15) return roll < 45 ? "tired" : (roll < 75 ? "angry" : "robot");
-  return roll < 35 ? "laugh" : (roll < 60 ? "tired" : (roll < 80 ? "smirk" : "robot"));
+  return roll < 35 ? "laugh" : (roll < 60 ? "tired" : (roll < 80 ? "angry" : "robot"));
 }
 function scheduleBotReactions(players, seedKey, baseDelayMs, outcome = "") {
   const key = `${seedKey}|${outcome}|${players.map(p => `${p.id}:${p.total}`).join(",")}`;
@@ -92,6 +93,18 @@ function scheduleBotReactions(players, seedKey, baseDelayMs, outcome = "") {
   let botOrder = 0;
   players.forEach((p, rankIdx) => {
     if (!p || p.isHuman || !p.id) return;
+    if (botReactionsMap.has(p.id)) {
+      const cur = botReactionsMap.get(p.id);
+      const isEarlyEnd = outcome === "forfeit" || outcome === "no_contest";
+      const invalidForRank = (isEarlyEnd && cur !== "question")
+        || (!isEarlyEnd && cur === "question")
+        || (!isEarlyEnd && rankIdx === 0 && (cur === "tired" || cur === "angry"))
+        || (!isEarlyEnd && rankIdx !== 0 && cur === "smirk");
+      if (invalidForRank) {
+        botReactionsMap.delete(p.id);
+        updatePodiumReactionsInPlace([{ id: p.id, reaction: "" }]);
+      }
+    }
     const myOrder = botOrder++;
     const delayMs = reduceMotion ? 0 : (baseDelayMs + myOrder * 420);
     const t = setTimeout(() => {

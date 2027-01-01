@@ -2948,10 +2948,18 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v109";
+    const APP_VERSION = "v110";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v110",
+        date: "Jan 1, 2027",
+        title: "Bot Podium Reactions",
+        items: [
+          "Tuned bot post-round reactions: 1st-place bots never react tired or angry, non-1st bots no longer smirk, and all bots react with ❓ on forfeits and no-contest rounds"
+        ]
+      },
       {
         version: "v109",
         date: "Jan 1, 2027",
