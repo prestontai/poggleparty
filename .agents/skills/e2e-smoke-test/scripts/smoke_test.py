@@ -827,17 +827,63 @@ def run_e2e_checks(base_url: str) -> None:
             assert board_after_rotate == rotate_90_cw(board_before_rotate, 4), "Rotate did not rotate board 90° CW"
             assert page.evaluate("() => State.rotatesThisRound >= 1"), "rotatesThisRound did not increment"
 
-            # Hint
+            # Hint (with 5s cooldown + pause-freeze)
             page.click("#btnHint")
-            assert page.evaluate("() => State.hintsThisRound >= 1"), "hintsThisRound did not increment"
+            hint_state = page.evaluate(
+                """() => {
+                  const btn = document.getElementById("btnHint");
+                  return {
+                    count: State.hintsThisRound,
+                    disabled: btn.disabled,
+                    hasClass: btn.classList.contains("hint-cooldown"),
+                    text: (btn.textContent || "").trim()
+                  };
+                }"""
+            )
+            assert hint_state["count"] == 1, f"Expected hintsThisRound === 1, got {hint_state}"
+            assert hint_state["disabled"] and hint_state["hasClass"], f"Expected #btnHint disabled with hint-cooldown: {hint_state}"
+            assert re.fullmatch(r"💡 [1-5]s", hint_state["text"]), f"Unexpected cooldown button text: {hint_state}"
+            page.evaluate("() => showHint()")
+            assert page.evaluate("() => State.hintsThisRound === 1"), "showHint() should be ignored while on cooldown"
 
-            # Pause / Resume
+            # Pause / Resume (freezes hint cooldown while paused)
             page.click("#btnPause")
             assert_visible(page, "#pauseOverlay")
             assert page.evaluate("() => State.isPaused === true"), "Expected State.isPaused === true"
+            paused_cd = page.evaluate("() => ({ pausedMs: State.hintCooldownPausedMs, until: State.hintCooldownUntil })")
+            assert paused_cd["pausedMs"] > 0 and paused_cd["until"] == 0, f"Expected hint cooldown frozen on pause: {paused_cd}"
             page.click("#btnResumeOverlay")
             assert_hidden(page, "#pauseOverlay")
             assert page.evaluate("() => State.isPaused === false"), "Expected State.isPaused === false"
+            resumed_cd = page.evaluate("() => ({ pausedMs: State.hintCooldownPausedMs, until: State.hintCooldownUntil, now: Date.now() })")
+            assert resumed_cd["until"] > resumed_cd["now"] and resumed_cd["pausedMs"] == 0, f"Expected hint cooldown resumed: {resumed_cd}"
+
+            # Cooldown expiry re-enables #btnHint and second hint re-arms cooldown
+            expired_state = page.evaluate(
+                """() => {
+                  State.hintCooldownUntil = Date.now() - 10;
+                  syncHintCooldownUI();
+                  const btn = document.getElementById("btnHint");
+                  return {
+                    disabled: btn.disabled,
+                    hasClass: btn.classList.contains("hint-cooldown"),
+                    text: (btn.textContent || "").trim()
+                  };
+                }"""
+            )
+            assert (not expired_state["disabled"]) and (not expired_state["hasClass"]) and expired_state["text"] == "💡 Hint", (
+                f"Expected #btnHint restored after cooldown expiry: {expired_state}"
+            )
+            page.click("#btnHint")
+            rearmed = page.evaluate(
+                """() => {
+                  const btn = document.getElementById("btnHint");
+                  return { count: State.hintsThisRound, disabled: btn.disabled, hasClass: btn.classList.contains("hint-cooldown") };
+                }"""
+            )
+            assert rearmed["count"] == 2 and rearmed["disabled"] and rearmed["hasClass"], (
+                f"Expected second hint to increment count and re-arm cooldown: {rearmed}"
+            )
 
             # In-game quick menu (auto-pauses offline round on open, resumes on close)
             page.click("#btnGameMenu")

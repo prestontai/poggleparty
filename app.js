@@ -45,6 +45,8 @@
       maxStreakThisRound: 0,
       rotatesThisRound: 0,
       hintsThisRound: 0,
+      hintCooldownUntil: 0,
+      hintCooldownPausedMs: 0,
       invalidsThisRound: 0,
       dupesThisRound: 0,
       pausesThisRound: 0,
@@ -89,6 +91,7 @@
       timerBar: document.getElementById("timerBar"),
       liveWordText: document.getElementById("liveWordText"),
       liveWordPts: document.getElementById("liveWordPts"),
+      btnHint: document.getElementById("btnHint"),
       feedbackToast: document.getElementById("feedbackToast"),
       partyFeedCard: document.getElementById("partyFeedCard"),
       partyRoster: document.getElementById("partyRoster"),
@@ -219,6 +222,7 @@
       }
       State.hintTimeouts.forEach(t => clearTimeout(t));
       State.hintTimeouts = [];
+      resetHintCooldown();
       State.liveRevealAtMs = 0;
       State.liveRoundEndMs = 0;
       liveBeginActiveClockFn = null;
@@ -627,9 +631,25 @@
       if (btn) btn.textContent = State.isPaused ? "▶ Resume" : "⏸ Pause";
       if (State.isPaused) {
         if (changed) State.pausesThisRound++;
+        if (State.hintCooldownUntil > Date.now()) {
+          State.hintCooldownPausedMs = Math.max(0, State.hintCooldownUntil - Date.now());
+          State.hintCooldownUntil = 0;
+          if (hintCooldownInterval) {
+            clearInterval(hintCooldownInterval);
+            hintCooldownInterval = null;
+          }
+          syncHintCooldownUI();
+        }
         clearSelection();
         WakeLockManager.release();
       } else {
+        if (State.hintCooldownPausedMs > 0) {
+          State.hintCooldownUntil = Date.now() + State.hintCooldownPausedMs;
+          State.hintCooldownPausedMs = 0;
+          if (hintCooldownInterval) clearInterval(hintCooldownInterval);
+          hintCooldownInterval = setInterval(syncHintCooldownUI, 100);
+          syncHintCooldownUI();
+        }
         WakeLockManager.acquire();
       }
     }
@@ -1738,8 +1758,72 @@
     // =========================================================================
     // 9. HINT ANIMATOR (LIGHTBULB)
     // =========================================================================
+    const HINT_COOLDOWN_MS = 5000;
+    let hintCooldownInterval = null;
+    let lastHintCooldownSec = 0;
+
+    function getHintCooldownRemainingMs() {
+      if (State.isPaused && State.hintCooldownPausedMs > 0) return State.hintCooldownPausedMs;
+      return Math.max(0, State.hintCooldownUntil - Date.now());
+    }
+
+    function syncHintCooldownUI() {
+      const btn = els.btnHint || document.getElementById("btnHint");
+      const rem = getHintCooldownRemainingMs();
+      if (rem > 0) {
+        const sec = Math.ceil(rem / 1000);
+        if (btn) {
+          btn.disabled = true;
+          btn.classList.add("hint-cooldown");
+          if (sec !== lastHintCooldownSec) {
+            btn.textContent = `💡 ${sec}s`;
+            btn.setAttribute("aria-label", `Hint on cooldown (${sec}s)`);
+            lastHintCooldownSec = sec;
+          }
+        }
+      } else {
+        if (hintCooldownInterval) {
+          clearInterval(hintCooldownInterval);
+          hintCooldownInterval = null;
+        }
+        State.hintCooldownUntil = 0;
+        State.hintCooldownPausedMs = 0;
+        lastHintCooldownSec = 0;
+        if (btn) {
+          btn.disabled = false;
+          btn.classList.remove("hint-cooldown");
+          btn.textContent = "💡 Hint";
+          btn.setAttribute("aria-label", "Show Hint Path");
+        }
+      }
+    }
+
+    function startHintCooldown() {
+      if (hintCooldownInterval) {
+        clearInterval(hintCooldownInterval);
+        hintCooldownInterval = null;
+      }
+      State.hintCooldownUntil = Date.now() + HINT_COOLDOWN_MS;
+      State.hintCooldownPausedMs = 0;
+      lastHintCooldownSec = 0;
+      syncHintCooldownUI();
+      hintCooldownInterval = setInterval(syncHintCooldownUI, 100);
+    }
+
+    function resetHintCooldown() {
+      if (hintCooldownInterval) {
+        clearInterval(hintCooldownInterval);
+        hintCooldownInterval = null;
+      }
+      State.hintCooldownUntil = 0;
+      State.hintCooldownPausedMs = 0;
+      lastHintCooldownSec = 0;
+      syncHintCooldownUI();
+    }
+
     function showHint() {
       if (State.screen !== "game" || State.isPaused || State.inCountdown) return;
+      if (getHintCooldownRemainingMs() > 0) return;
       State.hintTimeouts.forEach(t => clearTimeout(t));
       State.hintTimeouts = [];
 
@@ -1757,6 +1841,7 @@
       const pick = (nice.length ? nice : unfound)[Math.floor(Math.random() * (nice.length ? nice.length : unfound.length))];
 
       State.hintsThisRound++;
+      startHintCooldown();
       AudioEngine.hintPing();
       HapticsEngine.trigger("select");
       setFeedback(`Hint: ${pick.w.length}-letter word starting with "${State.board[pick.path[0]].toUpperCase()}"`, "warn");
@@ -2860,10 +2945,20 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v107";
+    const APP_VERSION = "v108";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v108",
+        date: "Jan 1, 2027",
+        title: "Seasonal Themes & Hint Cooldown",
+        items: [
+          "Added vibrant monthly themes for January (New Year), April (Easter), May (Wildflower), and July (Beach Vacation)",
+          "Refreshed March (Cherry Blossom) and June (Watermelon & Poolside Summer) with full bright palettes",
+          "Added a 5-second cooldown timer to the Hint button (pauses automatically when the round is paused)"
+        ]
+      },
       {
         version: "v107",
         date: "Dec 28, 2026",

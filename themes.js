@@ -4,16 +4,20 @@
 const ThemeEngine = (() => {
   const THEME_MODE_KEY = "poggle_theme_mode_v1";
   const SEASON_META = {
-    cny:          { icon: "🧧", label: "Chinese New Year", meta: "#e81c24", emojis: ["🧧", "🏮", "🐉", "🎆", "🪙", "✨"], mode: "rise",  count: 10, garland: "cny" },
-    spring:       { icon: "🌸", label: "Spring",           meta: "#7ad8b9", emojis: ["🌸", "🌷", "🦋", "🌼", "✨"],       mode: "fall",  count: 9,  garland: "" },
-    summer:       { icon: "☀️", label: "Summer",           meta: "#24b6f0", emojis: ["☀️", "🫧", "🌴", "🏖️", "🍦"],       mode: "rise",  count: 9,  garland: "" },
-    fall:         { icon: "🍂", label: "Fall",             meta: "#ff7324", emojis: ["🍂", "🍁", "🌰", "🌾", "✨"],       mode: "fall",  count: 10, garland: "" },
-    halloween:    { icon: "🎃", label: "Halloween",        meta: "#1f0a40", emojis: ["👻", "🦇", "🎃", "🌙", "✨"],       mode: "float", count: 9,  garland: "" },
-    thanksgiving: { icon: "🦃", label: "Thanksgiving",     meta: "#f29d4b", emojis: ["🦃", "🥧", "🌽", "🍁", "🍂", "✨"], mode: "fall",  count: 10, garland: "" },
+    newyear:      { icon: "🎆", label: "New Year",         meta: "#18347a", emojis: ["🎆", "🎇", "✨", "🥂", "🎉", "⭐", "🎊"], mode: "rise",  count: 10, garland: "newyear" },
+    cny:          { icon: "🧧", label: "Chinese New Year", meta: "#e81c24", emojis: ["🧧", "🏮", "🐉", "🎆", "🪙", "✨"],       mode: "rise",  count: 10, garland: "cny" },
+    spring:       { icon: "🌸", label: "Cherry Blossom",   meta: "#ff8fc2", emojis: ["🌸", "🌸", "💮", "🌷", "🦋", "✨"],       mode: "fall",  count: 10, garland: "" },
+    easter:       { icon: "🐣", label: "Easter",           meta: "#7cd8ff", emojis: ["🐣", "🐰", "🥚", "🌷", "🌼", "✨"],       mode: "fall",  count: 10, garland: "easter" },
+    wildflower:   { icon: "🌻", label: "Wildflower",       meta: "#4ce092", emojis: ["🌻", "🌺", "🌼", "🐝", "🦋", "✨"],       mode: "fall",  count: 10, garland: "" },
+    summer:       { icon: "☀️", label: "Summer",           meta: "#32e2ff", emojis: ["☀️", "🫧", "🍉", "🍦", "🕶️", "✨"],       mode: "rise",  count: 9,  garland: "" },
+    beach:        { icon: "🏖️", label: "Beach Vacation",   meta: "#22bfff", emojis: ["🌊", "🏖️", "🌴", "🐚", "🐠", "🫧"],       mode: "rise",  count: 10, garland: "" },
+    fall:         { icon: "🍂", label: "Fall",             meta: "#ff7324", emojis: ["🍂", "🍁", "🌰", "🌾", "✨"],             mode: "fall",  count: 10, garland: "" },
+    halloween:    { icon: "🎃", label: "Halloween",        meta: "#1f0a40", emojis: ["👻", "🦇", "🎃", "🌙", "✨"],             mode: "float", count: 9,  garland: "" },
+    thanksgiving: { icon: "🦃", label: "Thanksgiving",     meta: "#f29d4b", emojis: ["🦃", "🥧", "🌽", "🍁", "🍂", "✨"],       mode: "fall",  count: 10, garland: "" },
     christmas:    { icon: "🎄", label: "Christmas",        meta: "#6ec8ff", emojis: ["❄️", "❅", "❆", "❄️", "⛄", "❄️", "✨", "🎄", "🎁"], mode: "fall", count: 10, garland: "xmas" },
-    classic:      { icon: "🎨", label: "Classic",          meta: "#62d0ff", emojis: [],                                   mode: "fall",  count: 0,  garland: "" }
+    classic:      { icon: "🎨", label: "Classic",          meta: "#62d0ff", emojis: [],                                         mode: "fall",  count: 0,  garland: "" }
   };
-  const THEME_CLASSES = ["theme-cny", "theme-spring", "theme-summer", "theme-fall", "theme-halloween", "theme-thanksgiving", "theme-christmas"];
+  const THEME_CLASSES = ["theme-newyear", "theme-cny", "theme-spring", "theme-easter", "theme-wildflower", "theme-summer", "theme-beach", "theme-fall", "theme-halloween", "theme-thanksgiving", "theme-christmas"];
 
   let themeMode = "auto";
   try {
@@ -32,10 +36,14 @@ const ThemeEngine = (() => {
   }
 
   function getSeasonalThemeForToday() {
-    const m = new Date().getMonth(); // 1=Feb, 2=Mar, 5=Jun, 8=Sep, 9=Oct, 10=Nov, 11=Dec
+    const m = new Date().getMonth(); // 0=Jan, 1=Feb, 2=Mar, 3=Apr, 4=May, 5=Jun, 6=Jul, 8=Sep, 9=Oct, 10=Nov, 11=Dec (7=Aug -> Classic)
+    if (m === 0) return "newyear";
     if (m === 1) return "cny";
     if (m === 2) return "spring";
+    if (m === 3) return "easter";
+    if (m === 4) return "wildflower";
     if (m === 5) return "summer";
+    if (m === 6) return "beach";
     if (m === 8) return "fall";
     if (m === 9) return "halloween";
     if (m === 10) return "thanksgiving";
@@ -105,6 +113,33 @@ const ThemeEngine = (() => {
           lanterns.push(`<span class="cny-lantern" style="--bd:${bd}s"></span>`);
         }
         garland.innerHTML = `<div class="xmas-garland">${lanterns.join("")}</div>`;
+      } else if (cfg.garland === "newyear") {
+        const starColors = [
+          { bg: "#ffe47a", glow: "drop-shadow(0 0 6px rgba(255, 224, 102, 0.9))" },
+          { bg: "#fff8d6", glow: "drop-shadow(0 0 6px rgba(255, 248, 214, 0.85))" },
+          { bg: "#7be3ff", glow: "drop-shadow(0 0 6px rgba(123, 227, 255, 0.85))" }
+        ];
+        const stars = [];
+        for (let i = 0; i < 10; i++) {
+          const c = starColors[i % starColors.length];
+          const bd = ((i % 4) * 0.35).toFixed(2);
+          stars.push(`<span class="ny-sparkle" style="--bd:${bd}s;filter:${c.glow}"><span class="ny-star" style="background:${c.bg}"></span></span>`);
+        }
+        garland.innerHTML = `<div class="xmas-garland ny-garland">${stars.join("")}</div>`;
+      } else if (cfg.garland === "easter") {
+        const eggColors = [
+          { bg: "linear-gradient(180deg, #a7f3d0 0%, #34d399 100%)", glow: "0 0 6px rgba(110, 231, 183, 0.8)" },
+          { bg: "linear-gradient(180deg, #fef08a 0%, #facc15 100%)", glow: "0 0 6px rgba(254, 240, 138, 0.85)" },
+          { bg: "linear-gradient(180deg, #fbcfe8 0%, #f472b6 100%)", glow: "0 0 6px rgba(249, 168, 212, 0.8)" },
+          { bg: "linear-gradient(180deg, #bae6fd 0%, #60a5fa 100%)", glow: "0 0 6px rgba(147, 197, 253, 0.8)" }
+        ];
+        const eggs = [];
+        for (let i = 0; i < 10; i++) {
+          const c = eggColors[i % eggColors.length];
+          const bd = ((i % 4) * 0.36).toFixed(2);
+          eggs.push(`<span class="easter-egg" style="background:${c.bg};box-shadow:${c.glow};--bd:${bd}s"></span>`);
+        }
+        garland.innerHTML = `<div class="xmas-garland">${eggs.join("")}</div>`;
       } else {
         garland.innerHTML = "";
       }

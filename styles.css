@@ -180,6 +180,17 @@
       box-shadow: 0 1px 0 #240438;
     }
 
+    #btnHint.hint-cooldown {
+      opacity: 0.62;
+      filter: saturate(0.35);
+      cursor: not-allowed;
+      transform: translateY(1px);
+      font-variant-numeric: tabular-nums;
+    }
+    #btnHint.hint-cooldown:hover {
+      filter: saturate(0.35);
+    }
+
     /* White-Bordered Plum Hourglass Timer Pill */
     .pp-timer-pill {
       background: #340658;
@@ -437,34 +448,342 @@
     }
 
     /* =====================================================================
-       SEASONAL THEMES: CNY (Feb), Spring (Mar), Summer (Jun), Fall (Sep), Halloween (Oct), Thanksgiving (Nov), Christmas (Dec)
+       SEASONAL THEMES: New Year (Jan), CNY (Feb), Cherry Blossom (Mar), Easter (Apr), Wildflower (May), Summer (Jun), Beach (Jul), Fall (Sep), Halloween (Oct), Thanksgiving (Nov), Christmas (Dec)
        ===================================================================== */
 
-    /* 🌸 SPRING (March) — Cherry Blossom & Fresh Meadow */
+    /* 🎆 NEW YEAR (January) — Luminous Royal Sapphire, Fireworks & Champagne Gold */
+    body.theme-newyear {
+      background:
+        radial-gradient(circle at 18% 14%, rgba(255, 224, 92, 0.36) 0%, transparent 42%),
+        radial-gradient(circle at 84% 22%, rgba(92, 225, 255, 0.3) 0%, transparent 40%),
+        radial-gradient(circle at 76% 84%, rgba(255, 118, 212, 0.22) 0%, transparent 44%),
+        radial-gradient(circle at 22% 88%, rgba(255, 212, 82, 0.24) 0%, transparent 42%),
+        linear-gradient(180deg, #18347a 0%, #2448a6 48%, #3a2d94 100%);
+    }
+    body.theme-newyear .bp-card {
+      background: linear-gradient(180deg, rgba(33, 66, 156, 0.94) 0%, rgba(23, 47, 118, 0.96) 100%);
+      border: 3px solid #ffe066;
+      box-shadow: 0 6px 0 #0d1d4d, 0 14px 28px rgba(10, 22, 61, 0.36);
+    }
+    body.theme-newyear .seg-btn {
+      background: rgba(25, 52, 128, 0.92);
+      border-color: #0d1d4d;
+      box-shadow: 0 3px 0 #0d1d4d;
+      color: #f2f7ff;
+    }
+    body.theme-newyear .seg-btn:hover {
+      background: rgba(38, 74, 168, 0.96);
+    }
+    body.theme-newyear .seg-btn.active {
+      background: linear-gradient(180deg, #ffec7a 0%, #f7be16 100%);
+      color: #0e1d4a;
+      border-color: #0c183d;
+      box-shadow: 0 3px 0 #0c183d, 0 0 16px rgba(255, 228, 102, 0.62);
+    }
+    body.theme-newyear #appHeader {
+      background: rgba(27, 56, 136, 0.96);
+      border-bottom: 3px solid #ffe066;
+    }
+    body.theme-newyear #btnOpenAvatarPicker {
+      background: #1a378a;
+    }
+    body.theme-newyear .pp-pill-btn {
+      background: linear-gradient(180deg, #2d5bd1 0%, #1e42a6 100%);
+      border: 2.5px solid #ffe066;
+      box-shadow: 0 3px 0 #0d1d4d, inset 0 1.5px 0 rgba(255, 245, 200, 0.35);
+      color: #ffffff;
+    }
+    body.theme-newyear .pp-timer-pill {
+      background: linear-gradient(180deg, #2650bd 0%, #1a3991 100%);
+      border: 5px solid #ffe87a;
+      box-shadow: 0 6px 18px rgba(10, 22, 61, 0.36), 0 0 18px rgba(255, 228, 102, 0.48);
+    }
+    body.theme-newyear .pp-timer-pill.timer-urgent {
+      border-color: #ff4d94;
+    }
+
+    /* 🌸 CHERRY BLOSSOM (March) — Bright Sunlit Sakura Sky & Vibrant Berry-Rose */
     body.theme-spring {
-      background: linear-gradient(180deg, #9ce8cf 0%, #7ad8b9 48%, #ffc6d9 100%);
+      background:
+        radial-gradient(circle at 20% 14%, rgba(255, 255, 255, 0.52) 0%, transparent 40%),
+        radial-gradient(circle at 82% 84%, rgba(134, 245, 204, 0.42) 0%, transparent 46%),
+        linear-gradient(180deg, #ff96c6 0%, #ff78b8 42%, #ffc4df 78%, #d9ffef 100%);
+    }
+    body.theme-spring .bp-card {
+      background: linear-gradient(180deg, rgba(196, 52, 122, 0.94) 0%, rgba(158, 34, 96, 0.96) 100%);
+      border: 3px solid #ffe0ee;
+      box-shadow: 0 6px 0 #7a1247, 0 14px 28px rgba(122, 18, 71, 0.28);
+    }
+    body.theme-spring .seg-btn {
+      background: rgba(156, 33, 95, 0.92);
+      border-color: #7a1247;
+      box-shadow: 0 3px 0 #7a1247;
+      color: #fff5fa;
+    }
+    body.theme-spring .seg-btn:hover {
+      background: rgba(186, 44, 115, 0.96);
+    }
+    body.theme-spring .seg-btn.active {
+      background: linear-gradient(180deg, #ffb8dc 0%, #ff74b7 100%);
+      color: #54072d;
+      border-color: #fff0f7;
+      box-shadow: 0 3px 0 #8a1650, 0 0 16px rgba(255, 166, 212, 0.65);
+    }
+    body.theme-spring #appHeader {
+      background: rgba(204, 56, 128, 0.96);
+      border-bottom: 3px solid #ffe0ee;
+    }
+    body.theme-spring #btnOpenAvatarPicker {
+      background: #9e1e5e;
     }
     body.theme-spring .pp-pill-btn {
-      background: linear-gradient(180deg, #2d7a5e 0%, #1e5944 100%);
-      border-color: #133b2c;
-      box-shadow: 0 3px 0 #133b2c, inset 0 1.5px 0 rgba(255, 255, 255, 0.22);
+      background: linear-gradient(180deg, #e0418e 0%, #b8296e 100%);
+      border: 2.5px solid #ffe0ee;
+      box-shadow: 0 3px 0 #7a1247, inset 0 1.5px 0 rgba(255, 235, 245, 0.38);
+      color: #ffffff;
     }
     body.theme-spring .pp-timer-pill {
-      background: #225e48;
-      border-color: #fff5f8;
+      background: linear-gradient(180deg, #d13882 0%, #a82263 100%);
+      border: 5px solid #fff2f8;
+      box-shadow: 0 6px 18px rgba(122, 18, 71, 0.28), 0 0 16px rgba(255, 214, 234, 0.6);
     }
-/* ☀️ SUMMER (June) — Tropical Poolside & Coral Sunset */
+    body.theme-spring .pp-timer-pill.timer-urgent {
+      border-color: #ffea2b;
+    }
+    body.theme-spring #dockAchCount,
+    body.theme-spring .party-live-pill {
+      background: rgba(92, 14, 54, 0.58);
+      border-radius: 0.5rem;
+      padding: 1px 6px;
+    }
+    body.theme-spring #dockAchCount {
+      display: inline-block;
+      margin-top: 2px;
+    }
+    /* 🐣 EASTER (April) — Bright Pastel Sky, Sunny Orchid-Lavender & Spring Mint */
+    body.theme-easter {
+      background:
+        radial-gradient(circle at 20% 16%, rgba(255, 248, 168, 0.5) 0%, transparent 42%),
+        radial-gradient(circle at 84% 84%, rgba(134, 247, 206, 0.45) 0%, transparent 44%),
+        linear-gradient(180deg, #7cd8ff 0%, #c49eff 50%, #ffef9e 100%);
+    }
+    body.theme-easter .bp-card {
+      background: linear-gradient(180deg, rgba(114, 72, 204, 0.94) 0%, rgba(86, 50, 168, 0.96) 100%);
+      border: 3px solid #fef08a;
+      box-shadow: 0 6px 0 #3f2087, 0 14px 28px rgba(63, 32, 135, 0.28);
+    }
+    body.theme-easter .seg-btn {
+      background: rgba(92, 54, 176, 0.92);
+      border-color: #3f2087;
+      box-shadow: 0 3px 0 #3f2087;
+      color: #f8f5ff;
+    }
+    body.theme-easter .seg-btn:hover {
+      background: rgba(116, 74, 207, 0.96);
+    }
+    body.theme-easter .seg-btn.active {
+      background: linear-gradient(180deg, #75f7cc 0%, #24d69d 100%);
+      color: #072e21;
+      border-color: #0d4a36;
+      box-shadow: 0 3px 0 #0d4a36, 0 0 16px rgba(117, 247, 204, 0.58);
+    }
+    body.theme-easter #appHeader {
+      background: rgba(118, 74, 209, 0.96);
+      border-bottom: 3px solid #fef08a;
+    }
+    body.theme-easter #btnOpenAvatarPicker {
+      background: #5b34b0;
+    }
+    body.theme-easter .pp-pill-btn {
+      background: linear-gradient(180deg, #8754e3 0%, #6536bd 100%);
+      border: 2.5px solid #fef08a;
+      box-shadow: 0 3px 0 #3f2087, inset 0 1.5px 0 rgba(255, 250, 205, 0.35);
+      color: #ffffff;
+    }
+    body.theme-easter .pp-timer-pill {
+      background: linear-gradient(180deg, #7947d6 0%, #5a2fb0 100%);
+      border: 5px solid #fef08a;
+      box-shadow: 0 6px 18px rgba(63, 32, 135, 0.3), 0 0 16px rgba(254, 240, 138, 0.5);
+    }
+    body.theme-easter .pp-timer-pill.timer-urgent {
+      border-color: #ff4d94;
+    }
+    /* 🌻 WILDFLOWER (May) — Lush Sunlit Garden Emerald, Marigold & Blooming Orchid */
+    body.theme-wildflower {
+      background:
+        radial-gradient(circle at 18% 15%, rgba(255, 236, 112, 0.52) 0%, transparent 42%),
+        radial-gradient(circle at 84% 78%, rgba(214, 168, 255, 0.4) 0%, transparent 44%),
+        linear-gradient(180deg, #6cf0a6 0%, #38cf82 46%, #edf777 100%);
+    }
+    body.theme-wildflower .bp-card {
+      background: linear-gradient(180deg, rgba(28, 134, 88, 0.94) 0%, rgba(19, 102, 66, 0.96) 100%);
+      border: 3px solid #ffe466;
+      box-shadow: 0 6px 0 #0a4d30, 0 14px 28px rgba(10, 77, 48, 0.28);
+    }
+    body.theme-wildflower .seg-btn {
+      background: rgba(21, 106, 69, 0.92);
+      border-color: #0a4d30;
+      box-shadow: 0 3px 0 #0a4d30;
+      color: #f0fdf6;
+    }
+    body.theme-wildflower .seg-btn:hover {
+      background: rgba(31, 138, 91, 0.96);
+    }
+    body.theme-wildflower .seg-btn.active {
+      background: linear-gradient(180deg, #ca82ff 0%, #9b44f2 100%);
+      color: #ffffff;
+      border-color: #ffec99;
+      box-shadow: 0 3px 0 #4f168f, 0 0 16px rgba(202, 130, 255, 0.58);
+    }
+    body.theme-wildflower #appHeader {
+      background: rgba(27, 128, 84, 0.96);
+      border-bottom: 3px solid #ffe466;
+    }
+    body.theme-wildflower #btnOpenAvatarPicker {
+      background: #146b45;
+    }
+    body.theme-wildflower .pp-pill-btn {
+      background: linear-gradient(180deg, #25a870 0%, #198255 100%);
+      border: 2.5px solid #ffe466;
+      box-shadow: 0 3px 0 #0a4d30, inset 0 1.5px 0 rgba(255, 245, 194, 0.35);
+      color: #ffffff;
+    }
+    body.theme-wildflower .pp-timer-pill {
+      background: linear-gradient(180deg, #219965 0%, #16734b 100%);
+      border: 5px solid #ffec99;
+      box-shadow: 0 6px 18px rgba(10, 77, 48, 0.28), 0 0 16px rgba(255, 236, 153, 0.5);
+    }
+    body.theme-wildflower .pp-timer-pill.timer-urgent {
+      border-color: #ff4d94;
+    }
+    body.theme-wildflower #dockAchCount,
+    body.theme-wildflower .party-live-pill {
+      background: rgba(8, 46, 29, 0.76);
+      border-radius: 0.5rem;
+      padding: 1px 6px;
+    }
+    body.theme-wildflower #dockAchCount {
+      display: inline-block;
+      margin-top: 2px;
+    }
+    /* ☀️ SUMMER (June) — Watermelon Coral & Poolside Cyan */
     body.theme-summer {
-      background: linear-gradient(180deg, #2be0ff 0%, #24b6f0 50%, #ff935c 100%);
+      background:
+        radial-gradient(circle at 18% 14%, rgba(255, 245, 158, 0.42) 0%, transparent 40%),
+        radial-gradient(circle at 82% 84%, rgba(255, 158, 128, 0.42) 0%, transparent 46%),
+        linear-gradient(180deg, #32e2ff 0%, #24bff5 48%, #ff9364 100%);
+    }
+    body.theme-summer .bp-card {
+      background: linear-gradient(180deg, rgba(214, 56, 86, 0.94) 0%, rgba(178, 36, 68, 0.96) 100%);
+      border: 3px solid #ffe866;
+      box-shadow: 0 6px 0 #8a1432, 0 14px 28px rgba(138, 20, 50, 0.28);
+    }
+    body.theme-summer .seg-btn {
+      background: rgba(172, 34, 65, 0.92);
+      border-color: #8a1432;
+      box-shadow: 0 3px 0 #8a1432;
+      color: #fff5f7;
+    }
+    body.theme-summer .seg-btn:hover {
+      background: rgba(201, 46, 81, 0.96);
+    }
+    body.theme-summer .seg-btn.active {
+      background: linear-gradient(180deg, #62f2ff 0%, #17c8e8 100%);
+      color: #053342;
+      border-color: #084e63;
+      box-shadow: 0 3px 0 #084e63, 0 0 16px rgba(98, 242, 255, 0.58);
+    }
+    body.theme-summer #appHeader {
+      background: rgba(219, 58, 88, 0.96);
+      border-bottom: 3px solid #ffe866;
+    }
+    body.theme-summer #btnOpenAvatarPicker {
+      background: #a81d40;
     }
     body.theme-summer .pp-pill-btn {
-      background: linear-gradient(180deg, #0c6980 0%, #074b5c 100%);
-      border-color: #04323d;
-      box-shadow: 0 3px 0 #04323d, inset 0 1.5px 0 rgba(255, 255, 255, 0.2);
+      background: linear-gradient(180deg, #eb4668 0%, #c42b4e 100%);
+      border: 2.5px solid #ffe866;
+      box-shadow: 0 3px 0 #8a1432, inset 0 1.5px 0 rgba(255, 245, 200, 0.35);
+      color: #ffffff;
     }
     body.theme-summer .pp-timer-pill {
-      background: #085063;
-      border-color: #fff6d6;
+      background: linear-gradient(180deg, #de3c5e 0%, #b52446 100%);
+      border: 5px solid #fff3b0;
+      box-shadow: 0 6px 18px rgba(138, 20, 50, 0.28), 0 0 16px rgba(255, 232, 102, 0.52);
+    }
+    body.theme-summer .pp-timer-pill.timer-urgent {
+      border-color: #ffea2b;
+    }
+    body.theme-summer #dockAchCount,
+    body.theme-summer .party-live-pill {
+      background: rgba(102, 16, 38, 0.62);
+      border-radius: 0.5rem;
+      padding: 1px 6px;
+    }
+    body.theme-summer #dockAchCount {
+      display: inline-block;
+      margin-top: 2px;
+    }
+    body.theme-summer #btnOpenHelp > div:first-child {
+      filter: drop-shadow(0 0 3px rgba(255, 248, 220, 0.92)) drop-shadow(0 1px 2px rgba(70, 5, 24, 0.55));
+    }
+    /* 🏖️ BEACH VACATION (July) — Bright Caribbean Lagoon, Warm Sand & Sunset Coral */
+    body.theme-beach {
+      background:
+        radial-gradient(ellipse 135% 30% at 50% 102%, #ffec99 0%, #fad366 44%, rgba(253, 224, 145, 0.34) 66%, transparent 78%),
+        radial-gradient(circle at 18% 14%, rgba(196, 246, 255, 0.44) 0%, transparent 40%),
+        linear-gradient(180deg, #22bfff 0%, #099de3 46%, #11b5a8 78%, #22d1bd 100%);
+    }
+    body.theme-beach .bp-card {
+      background: linear-gradient(180deg, rgba(16, 122, 160, 0.94) 0%, rgba(11, 92, 126, 0.96) 100%);
+      border: 3px solid #ffe894;
+      box-shadow: 0 6px 0 #054461, 0 14px 28px rgba(5, 68, 97, 0.3);
+    }
+    body.theme-beach .seg-btn {
+      background: rgba(12, 98, 134, 0.92);
+      border-color: #054461;
+      box-shadow: 0 3px 0 #054461;
+      color: #eefaff;
+    }
+    body.theme-beach .seg-btn:hover {
+      background: rgba(19, 130, 173, 0.96);
+    }
+    body.theme-beach .seg-btn.active {
+      background: linear-gradient(180deg, #ff8754 0%, #f25429 100%);
+      color: #ffffff;
+      border-color: #fff4c9;
+      box-shadow: 0 3px 0 #942608, 0 0 16px rgba(255, 135, 84, 0.58);
+    }
+    body.theme-beach #appHeader {
+      background: rgba(15, 114, 152, 0.96);
+      border-bottom: 3px solid #ffe894;
+    }
+    body.theme-beach #btnOpenAvatarPicker {
+      background: #0a6387;
+    }
+    body.theme-beach .pp-pill-btn {
+      background: linear-gradient(180deg, #139ec7 0%, #0c789c 100%);
+      border: 2.5px solid #ffe894;
+      box-shadow: 0 3px 0 #054461, inset 0 1.5px 0 rgba(255, 248, 220, 0.35);
+      color: #ffffff;
+    }
+    body.theme-beach .pp-timer-pill {
+      background: linear-gradient(180deg, #108db5 0%, #0a6a8c 100%);
+      border: 5px solid #fff4c9;
+      box-shadow: 0 6px 18px rgba(5, 68, 97, 0.32), 0 0 16px rgba(255, 232, 148, 0.5);
+    }
+    body.theme-beach .pp-timer-pill.timer-urgent {
+      border-color: #ff4d94;
+    }
+    body.theme-beach #dockAchCount,
+    body.theme-beach .party-live-pill {
+      background: rgba(5, 48, 68, 0.68);
+      border-radius: 0.5rem;
+      padding: 1px 6px;
+    }
+    body.theme-beach #dockAchCount {
+      display: inline-block;
+      margin-top: 2px;
     }
 /* 🍂 FALL (September) — Vibrant Sunlit Maple, Crisp Tangerine & Golden Amber */
     body.theme-fall {
@@ -635,7 +954,9 @@
     }
     body.in-game .seasonal-particle,
     body.in-game .xmas-bulb,
-    body.in-game .cny-lantern {
+    body.in-game .cny-lantern,
+    body.in-game .ny-sparkle,
+    body.in-game .easter-egg {
       animation-play-state: paused;
     }
     @media (prefers-reduced-motion: reduce) {
@@ -720,6 +1041,37 @@
       height: 5px;
       background: #ffe047;
       border-radius: 1px;
+    }
+    /* Twinkling Champagne & Starburst Garland for New Year */
+    .ny-sparkle {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      position: relative;
+      animation: xmasTwinkle 1.7s ease-in-out infinite alternate;
+      animation-delay: var(--bd, 0s);
+    }
+    .ny-sparkle::before {
+      content: "";
+      width: 1.5px;
+      height: 1px;
+      background: rgba(255, 228, 122, 0.72);
+      border-radius: 1px;
+    }
+    .ny-star {
+      width: 9px;
+      height: 9px;
+      clip-path: polygon(50% 0%, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0% 50%, 36% 36%);
+    }
+    /* Pastel Easter Egg Garland */
+    .easter-egg {
+      width: 8px;
+      height: 10px;
+      margin-top: 1px;
+      border-radius: 50% 50% 48% 48% / 60% 60% 40% 40%;
+      border: 1px solid rgba(255, 255, 255, 0.65);
+      animation: xmasTwinkle 1.8s ease-in-out infinite alternate;
+      animation-delay: var(--bd, 0s);
     }
 
     /* 🦃 THANKSGIVING (November) — Cozy Golden Harvest, Pumpkin Pie & Cranberry */
