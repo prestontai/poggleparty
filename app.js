@@ -674,7 +674,7 @@
       mpThirtySpoken = false;
       lastPartyRosterCount = 0;
       lastPartyTopPts = 0;
-      lastPartyTopGap = 999;
+      lastPartyYouTopGap = 999;
       if (boostTimer) { clearTimeout(boostTimer); boostTimer = null; }
       State.isPaused = false;
       State.inCountdown = false;
@@ -888,7 +888,7 @@
 
           if (!mpThirtySpoken && State.timeLeft <= 30 && State.maxTime > 30) {
             mpThirtySpoken = true;
-            const isCloseRace = State.config.mode === "party" && lastPartyRosterCount >= 2 && lastPartyTopPts > 0 && lastPartyTopGap <= 6;
+            const isCloseRace = State.config.mode === "party" && lastPartyRosterCount >= 2 && lastPartyTopPts > 0 && lastPartyYouTopGap <= 6;
             VoiceoverEngine.triggerCue(isCloseRace ? "mp_thirty_close" : "thirty_sec");
           }
           if (State.timeLeft <= 10 && State.timeLeft > 0) {
@@ -1912,6 +1912,20 @@
       syncSoloHudStats();
     }
 
+    function computePartyYouTopGap(entries) {
+      if (!Array.isArray(entries) || entries.length < 2) return 999;
+      let youPts = null;
+      let bestOtherPts = -1;
+      for (const p of entries) {
+        if (!p) continue;
+        const pts = Number(p.pts) || 0;
+        if (p.isYou) youPts = pts;
+        else if (pts > bestOtherPts) bestOtherPts = pts;
+      }
+      if (youPts === null || bestOtherPts < 0) return 999;
+      return Math.abs(youPts - bestOtherPts);
+    }
+
     function renderPartyRoster() {
       const liveHumanPlayers = (State.isLiveRound && typeof LiveRoomController !== "undefined")
         ? LiveRoomController.getLiveRosterEntries()
@@ -1919,7 +1933,7 @@
       if (State.config.mode !== "party" || (State.bots.length === 0 && liveHumanPlayers.length === 0)) {
         lastPartyRosterCount = 0;
         lastPartyTopPts = 0;
-        lastPartyTopGap = 999;
+        lastPartyYouTopGap = 999;
         els.partyFeedCard.classList.add("hidden");
         syncSoloHudStats();
         return;
@@ -1944,7 +1958,7 @@
       const topPts = entries.length ? entries[0].pts : 0;
       lastPartyRosterCount = entries.length;
       lastPartyTopPts = topPts;
-      lastPartyTopGap = entries.length >= 2 ? (entries[0].pts - entries[1].pts) : 999;
+      lastPartyYouTopGap = computePartyYouTopGap(entries);
       if (State.screen === "game" && !State.inCountdown && !State.isPaused && entries.length >= 2 && State.elapsedSec >= 12 && State.timeLeft > 12 && lastPartyTopPts >= 6) {
         let bestOtherPts = -1;
         for (const p of entries) {
@@ -2026,7 +2040,7 @@
     let mpThirtySpoken = false;
     let lastPartyRosterCount = 0;
     let lastPartyTopPts = 0;
-    let lastPartyTopGap = 999;
+    let lastPartyYouTopGap = 999;
     let boostTimer = null;
 
     // =========================================================================
@@ -2948,10 +2962,19 @@
     // LiveRoomController extracted to live-room.js
 
     // Curated Patch Notes & Version Badge in Settings
-    const APP_VERSION = "v110";
+    const APP_VERSION = "v111";
     const PATCH_SEEN_KEY = "poggle_last_seen_version_v1";
     const MAX_PATCH_NOTES = 5;
     const PATCH_NOTES = [
+      {
+        version: "v111",
+        date: "Jan 1, 2027",
+        title: "Close-Race Voiceover & Live Host Polish",
+        items: [
+          "Fixed the 30-second 'Neck and neck' voice line to trigger only when you are close to 1st place (not when two other players are close ahead of you)",
+          "Cleaned up the Live Play Host modal layout"
+        ]
+      },
       {
         version: "v110",
         date: "Jan 1, 2027",

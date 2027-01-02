@@ -2840,6 +2840,59 @@ def run_e2e_checks(base_url: str) -> None:
             )
             assert mid_round_join_ok.get("ok"), f"Mid-round Live Play join check failed: {mid_round_join_ok}"
 
+            neck_and_neck_ok = page.evaluate(
+                """() => {
+                  const othersClose = computePartyYouTopGap([
+                    { pts: 50, isYou: false },
+                    { pts: 48, isYou: false },
+                    { pts: 12, isYou: true }
+                  ]);
+                  const closeToSecondNotFirst = computePartyYouTopGap([
+                    { pts: 50, isYou: false },
+                    { pts: 25, isYou: false },
+                    { pts: 24, isYou: true }
+                  ]);
+                  const youFarAhead = computePartyYouTopGap([
+                    { pts: 50, isYou: true },
+                    { pts: 30, isYou: false },
+                    { pts: 29, isYou: false }
+                  ]);
+                  const youFirstClose = computePartyYouTopGap([
+                    { pts: 30, isYou: true },
+                    { pts: 26, isYou: false },
+                    { pts: 10, isYou: false }
+                  ]);
+                  const youSecondClose = computePartyYouTopGap([
+                    { pts: 30, isYou: false },
+                    { pts: 26, isYou: true },
+                    { pts: 10, isYou: false }
+                  ]);
+                  const threeWayClose = computePartyYouTopGap([
+                    { pts: 50, isYou: false },
+                    { pts: 49, isYou: false },
+                    { pts: 47, isYou: true }
+                  ]);
+                  const noYou = computePartyYouTopGap([
+                    { pts: 50, isYou: false },
+                    { pts: 48, isYou: false }
+                  ]);
+                  const solo = computePartyYouTopGap([{ pts: 50, isYou: true }]);
+                  return {
+                    ok: othersClose === 38
+                      && closeToSecondNotFirst === 26
+                      && youFarAhead === 20
+                      && youFirstClose === 4
+                      && youSecondClose === 4
+                      && threeWayClose === 3
+                      && noYou === 999
+                      && solo === 999,
+                    othersClose, closeToSecondNotFirst, youFarAhead,
+                    youFirstClose, youSecondClose, threeWayClose, noYou, solo
+                  };
+                }"""
+            )
+            assert neck_and_neck_ok.get("ok"), f"Neck-and-neck computePartyYouTopGap check failed: {neck_and_neck_ok}"
+
             # Open Rooms LIVE pill layout & in-place 1s countdown tick (never destroys Join button mid-tap)
             open_rooms_live_ok = page.evaluate(
                 """() => new Promise((resolve) => {
